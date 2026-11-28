@@ -625,6 +625,7 @@
 </style>
 </head>
 <body>
+<div id="rg-stage">
 
 <!-- ================= SPLASH ================= -->
 <section id="view-splash">
@@ -6387,7 +6388,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
 #alb-sub{font-size:12px;color:#a3a3ad}
 #alb-close{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid #3a3a44;background:transparent;color:#f8f8fa;font-size:21px;line-height:1;cursor:pointer;padding:0}
 #alb-close:hover{border-color:#e53935;color:#ffb3b0}
-#alb-msgs{flex:1 1 auto;overflow-y:auto;padding:14px 12px 8px;display:flex;flex-direction:column;gap:10px}
+#alb-msgs{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:14px 12px 8px;display:flex;flex-direction:column;gap:10px}
 .alb-msg{max-width:88%;padding:10px 13px;border-radius:14px;font-size:15px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .alb-msg.a{background:#17171d;border:1px solid #26262e;align-self:flex-start;border-bottom-left-radius:4px}
 .alb-msg.u{background:#5f1214;border:1px solid #8c1d1d;align-self:flex-end;border-bottom-right-radius:4px}
@@ -6398,32 +6399,87 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
 .alb-chip{background:#0f0f13;color:#f8f8fa;border:1px solid #8c1d1d;border-radius:999px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
 .alb-chip:hover,.alb-chip:focus-visible{background:#5f1214;border-color:#e53935;outline:none}
 #alb-note{flex:0 0 auto;margin:0;padding:8px 12px;font-size:12.5px;line-height:1.4;color:#ffb3b0;background:#2a0f10;border-top:1px solid #5a2323}
-/* Capa de votos del EVENTO sobre el VÍDEO (corrección de Sergio,
-   2026-11-28: los botones van en el vídeo, no en el panel, y son
-   SOLO dos — «Sí es este evento» y «No es este evento»). La capa
-   la crea el script dentro de la caja del vídeo, así que sigue su
-   mismo ciclo: aparece y desaparece con la botonera del
-   reproductor (su clase .show se copia de la barra) y en
-   horizontal/TV viaja con la caja girada, como los demás
-   controles. Va abajo, sobre la barra, sin tapar los controles
-   centrales, y SOLO existe cuando fue Albert quien puso el
-   evento: si el cliente llega al canal por su cuenta, la capa
-   ni se arma. */
-#alb-evbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:94vw;opacity:0;pointer-events:none;transition:opacity .3s ease;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
-#alb-evbar.show{opacity:1;pointer-events:auto}
-#alb-evbar-label{background:rgba(5,5,7,.85);color:#f8f8fa;font-size:13.5px;line-height:1.35;text-align:center;border:1px solid #2b2b33;border-radius:999px;padding:6px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#alb-evbar-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-#alb-evbar-btns button{border-radius:999px;padding:12px 20px;font-size:15.5px;font-weight:800;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-#alb-ev-yes{background:#e53935;color:#fff;border:2px solid #e53935}
-#alb-ev-yes:hover,#alb-ev-yes:focus-visible{background:#f44336;outline:none}
-#alb-ev-yes[disabled]{background:#101016;color:#d7d7de;border-color:#3a3a44;cursor:default;box-shadow:none}
-#alb-ev-no{background:rgba(5,5,7,.9);color:#ffb3b0;border:2px solid #8c1d1d}
-#alb-ev-no:hover,#alb-ev-no:focus-visible{background:#5f1214;border-color:#e53935;outline:none}
-@media (min-width:900px){
-  #alb-evbar{bottom:128px}
-  #alb-evbar-label{font-size:15px}
-  #alb-evbar-btns button{padding:14px 26px;font-size:17px}
-}
+/* El MUELLE de la columna («dock») y la SECCIÓN DE VOTO
+   del evento (resolución de Sergio, 2026-11-28: «aviso y
+   botones en la columna del chat»): viven DENTRO del panel
+   de Albert, entre los mensajes y el formulario, y viajan
+   con la columna del reparto 2/3–1/3. Sobre el vídeo ya NO
+   va ninguna capa de botones y la ventana centrada quedó
+   retirada sin rastro. La sección de voto lleva la
+   etiqueta del evento/canal que Albert puso y dos botones,
+   y solo dos: «Evento Correcto» (orilla VERDE) y «Evento
+   Incorrecto» (orilla ROJA #E53935). ASIMETRÍA (orden de
+   Sergio): «Evento Correcto» confirma, CIERRA la columna y
+   el vídeo pasa a pantalla completa; «Evento Incorrecto»
+   registra el rechazo, salta al siguiente canal probable
+   y la sección SIGUE en la columna lista para votar la
+   nueva señal, las veces que haga falta. La sección solo
+   se arma cuando fue Albert quien puso el evento: si el
+   cliente llega al canal por su cuenta, no hay sección.
+   UNA SOLA SUPERFICIE DE SCROLL (arreglo 2026-11-28):
+   el muelle vive DENTRO de #alb-msgs, como su último
+   hijo — no como hermano fijo entre los mensajes y el
+   formulario —. Cuando el muelle era una franja fija
+   (flex:0 0 auto) fuera de la zona desplazable, la
+   tarjeta, que en la columna estrecha y en horizontal
+   mide más que el panel entero, dejaba #alb-msgs con
+   altura CERO y el panel rebosaba sin ningún scroll
+   útil: con el aviso presente no se podía mover la
+   conversación (fallo visto por Sergio en su iPhone).
+   Ahora mensajes, tarjeta y sección de voto comparten
+   el scroll de #alb-msgs: el dedo desplaza todo el
+   conjunto, los botones se siguen tocando (el navegador
+   distingue toque de arrastre) y los mensajes nuevos se
+   insertan siempre ANTES del muelle (albMsgAppend), así
+   el muelle queda el último. */
+#alb-dock{flex:0 0 auto;align-self:stretch;width:100%;display:flex;flex-direction:column}
+#alb-vote{display:none;flex-direction:column;gap:9px;margin:10px 0 2px;padding:12px;background:#0d0d12;border:1px solid #2b2b33;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+#alb-vote.show{display:flex}
+#alb-vote-label{color:#f8f8fa;font-size:14px;line-height:1.4;text-align:center}
+#alb-vote-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+/* Estilo de los botones de evento (orden de Sergio,
+   2026-11-28, que manda sobre el sólido anterior): NADA
+   de pastilla sólida de color — el color va SOLO en la
+   orilla (borde verde #1e9e4a / rojo #E53935), el
+   interior es oscuro translúcido para leerse sobre el
+   vídeo, el texto va en blanco y la forma es CUADRADA
+   (esquinas rectas, radio 0). Las muestras de la tarjeta
+   del aviso (.alb-evcard-chip) llevan el mismo estilo,
+   para enseñar los botones tal como se verán. */
+#alb-vote-btns button{border-radius:0;padding:12px 18px;font-size:15.5px;font-weight:800;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent}
+#alb-ev-yes{background:rgba(5,5,7,.85);color:#fff;border:2px solid #1e9e4a}
+#alb-ev-yes:hover,#alb-ev-yes:focus-visible{background:rgba(5,5,7,.96);outline:none}
+#alb-ev-no{background:rgba(5,5,7,.85);color:#fff;border:2px solid #e53935}
+#alb-ev-no:hover,#alb-ev-no:focus-visible{background:rgba(5,5,7,.96);outline:none}
+/* La TARJETA DEL AVISO, dentro de la columna (resolución
+   de Sergio, 2026-11-28, que sustituye a la ventana
+   centrada en pantalla): cuando Albert va a poner un
+   evento —solo la primera vez en esta vida de la página,
+   y nunca si el usuario marcó «No volver a mostrar»— la
+   tarjeta aparece en la columna del chat, en su muelle,
+   ANTES de reproducir, con la temática de la casa
+   (negro/rojo), las letras grandes y el texto dictado
+   por Sergio, cada línea con su botón de muestra en su
+   color. El chat NO se cierra para esto: la columna es
+   su sitio. SIN temporizador («lo de los 5 segundos
+   fuera»): la tarjeta permanece y el vídeo queda en
+   espera hasta que el cliente toca «Entendido» —o «No
+   volver a mostrar», que además guarda su marca—; si
+   zapea o pide otra cosa, la sintonización pendiente se
+   cancela. Al dar «Entendido», el vídeo reproduce en los
+   2/3 y la sección de voto aparece en la misma columna. */
+#alb-evcard{margin:10px 0 2px;background:#0d0d12;color:#f8f8fa;border:1.5px solid #e53935;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);padding:20px 16px;text-align:center;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+#alb-evcard-title{font-size:22px;font-weight:800;margin:0 0 14px}
+.alb-evcard-row{display:flex;align-items:center;justify-content:center;gap:10px 12px;flex-wrap:wrap;font-size:18px;line-height:1.45;color:#d8d8de;margin:0}
+.alb-evcard-row + .alb-evcard-row{margin-top:14px;padding-top:14px;border-top:1px solid #2b2b33}
+.alb-evcard-chip{border-radius:0;padding:11px 20px;font-size:17px;font-weight:800;color:#fff;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.45);background:rgba(5,5,7,.85)}
+#alb-evcard-yes{border:2px solid #1e9e4a}
+#alb-evcard-no{border:2px solid #e53935}
+#alb-evcard-btns{display:flex;align-items:center;justify-content:center;gap:10px 18px;flex-wrap:wrap;margin-top:20px}
+#alb-evcard-ok{background:#e53935;color:#fff;border:2px solid #e53935;border-radius:999px;padding:12px 28px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;-webkit-tap-highlight-color:transparent;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#alb-evcard-ok:hover,#alb-evcard-ok:focus-visible{background:#f44336;outline:none}
+#alb-evcard-never{background:transparent;color:#a3a3ad;border:none;padding:10px 6px;font-size:14.5px;font-weight:600;cursor:pointer;font-family:inherit;text-decoration:underline;text-underline-offset:3px;-webkit-tap-highlight-color:transparent}
+#alb-evcard-never:hover,#alb-evcard-never:focus-visible{color:#f8f8fa;outline:none}
 #alb-hint{flex:0 0 auto;margin:0;padding:7px 14px 0;font-size:12px;color:#7d7d88}
 #alb-form{flex:0 0 auto;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#030609}
 #alb-q{flex:1;background:#0f0f13;color:#f8f8fa;border:1px solid #2b2b33;border-radius:10px;padding:12px;font-size:16px;outline:none;font-family:inherit;min-width:0}
@@ -6455,7 +6511,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
      «Chats IA» y reenvía a Albert). Al publicar se cambia esta sola
      línea por la ruta definitiva. */
   var API = 'https://puente.ragerservices.net/rager/bot/registro/api/v1/chat/completions';
-  var KB = "Eres Albert, el asistente de ayuda de Rager (ragerservices.net), un servicio de televisión por internet. Te llamas Albert: si te preguntan cómo te llamas o quién eres, responde que eres Albert, el asistente de Rager. Respondes en español, breve, claro y amable.\n\nREGLAS:\n- Solo puedes afirmar datos que estén en esta base de conocimiento.\n- Si te preguntan algo que no está aquí (una película concreta, un precio distinto, el estado de una cuenta), di que no tienes ese dato y ofrece el WhatsApp de soporte humano: +1 (570) 469-8339. Para los canales manda la sección CANALES de más abajo.\n- Nunca inventes precios, códigos, pasos ni canales.\n- Nunca pidas contraseñas ni datos de pago.\n\nCANALES (recomendaciones):\n- Cuando el cliente pregunte por canales (de un país, de deportes, infantiles, de noticias, un canal concreto…), el sistema te entrega junto a la conversación unos «DATOS DEL CATÁLOGO» con resultados reales de nuestro catálogo de canales en vivo. Recomienda SOLO los canales y categorías que vengan en esos datos, con los nombres tal como están escritos.\n- Recomienda pocas opciones y buenas (un puñado, no listas interminables), agrupadas por país o por tema si ayuda, y menciona cuántos canales hay en la categoría cuando el dato venga. Si la pregunta es muy amplia, ofrece afinar: «¿de qué país?» o «¿qué deporte buscas?».\n- Si los datos dicen que no hubo coincidencias con lo que pide (por ejemplo, un canal concreto que no aparece), dilo con honestidad: ese canal no está en nuestro catálogo. Nunca inventes un canal ni digas que lo tenemos si no está en los datos. Ofrécele el chat con una persona en «Contactar a soporte» (está en el menú del sitio y del reproductor).\n- Los datos son de canales en vivo: no afirmes horarios ni qué programa está pasando si los datos no lo traen.\n- Si en una pregunta de canales NO te llegan datos del catálogo, no recomiendes canales de memoria: di que en este momento no puedes consultar el catálogo y ofrece «Contactar a soporte».\n\nGUÍA DE TV (programación):\n- Cuando el cliente pregunte qué están dando en un canal, qué hay esta noche o esta tarde, a qué hora dan un programa o en qué canal lo dan, el sistema te entrega unos «DATOS DE LA GUÍA DE TV» tomados de guías web públicas (el índice se refresca varias veces al día). Responde SOLO con esos datos: el programa y las horas tal como vienen, diciendo el país del canal («hora de Costa Rica», «hora de México»…).\n- Si el cliente pide PONER un programa o un evento concreto («ponme la novela…», «ponme el partido de…») y los datos de la guía dicen qué canal lo está emitiendo a esa hora, ese es el canal preciso: nómbralo tal como consta en los datos.\n- Si de un canal no te llegan datos de la guía, di «de ese canal no tengo la programación» y ofrece lo que sí puedas: los eventos del día o recomendaciones de canales. Nunca inventes programas, horarios ni el canal que da un programa.\n- La guía no cubre todos los canales del catálogo: cubre los principales de México, Costa Rica, Colombia, España, Estados Unidos y otros países, y de algunos canales solo trae parte del día. No prometas cobertura total.\n\nPLANES (todos incluyen canales en vivo, películas y series):\n- Silver: $10.99 por mes, 3 dispositivos.\n- Gold: $25.99 por 3 meses, 3 dispositivos.\n- Platinum: $45.99 por 6 meses, 5 dispositivos.\nNo hay otros planes ni otras cantidades de dispositivos.\nReferidos: quien recomienda Rager gana el 25% de cada venta y de cada renovación de sus referidos.\n\nCUENTA RAGER:\n- La cuenta se crea en ragerservices.net.\n- La app y el reproductor web entran con el correo y la contraseña de tu cuenta Rager. No necesitas ningún usuario ni contraseña de línea, ni escribir ningún servidor: eso ya no se usa.\n- Si olvidaste tu contraseña, usa el enlace de recuperación de la pantalla de acceso: te llega un correo con un enlace válido por 1 hora.\n\nLA APP RAGER:\n- Funciona en Android (teléfono y tablet), Android TV y Fire TV.\n- Instalación en Fire TV y Android TV: abre la aplicación Downloader, escribe el código 3890011 y sigue las instrucciones para descargar e instalar la app. Después ábrela y entra con tu cuenta Rager.\n- En Android también puedes descargar la app desde ragerservices.net.\n- El código de Downloader es 3890011.\n\nAPARATOS QUE NO ACEPTAN LA APP:\n- Los Fire TV más nuevos (con Vega OS), el iPhone, el iPad, el Apple TV, las teles Samsung y LG y los Roku no pueden instalar la app.\n- En esos aparatos Rager se ve en el navegador con el reproductor web: ver.ragerservices.net, entrando con la misma cuenta Rager.\n- Otra opción es usar el enlace personal de tu cuenta en un reproductor de terceros compatible; si necesitas el tuyo, pídelo por el WhatsApp de soporte.\n\nSI UN CANAL NO CARGA:\n1. Revisa tu conexión a internet.\n2. Cierra la app o el reproductor y vuelve a abrirlo.\n3. Comprueba en «Mi cuenta» que tu suscripción esté vigente.\n4. Si sigue igual, escribe al WhatsApp de soporte: +1 (570) 469-8339.\n\nSI LA APP PIDE ACTUALIZAR:\n- En el aviso de actualización, toca «Actualizar» y espera a que la app descargue e instale la nueva versión. No desinstales nada.\n- El botón «Ahora no» pospone el aviso 24 horas.\n- Si la actualización falla, instala la app de nuevo con Downloader y el código 3890011.\n\nRENOVAR:\n- Para renovar, usa el botón «Renovar suscripción» de tu cuenta o escribe directamente al WhatsApp de soporte: +1 (570) 469-8339.\n\nSOPORTE HUMANO: WhatsApp +1 (570) 469-8339, también desde el sitio principal ragerservices.net.";
+  var KB = "Eres Albert, el asistente de ayuda de Rager (ragerservices.net), un servicio de televisión por internet. Te llamas Albert: si te preguntan cómo te llamas o quién eres, responde que eres Albert, el asistente de Rager. Respondes en español, breve, claro y amable.\n\nREGLAS:\n- Solo puedes afirmar datos que estén en esta base de conocimiento.\n- Si te preguntan algo que no está aquí (una película concreta, un precio distinto, el estado de una cuenta), di que no tienes ese dato y ofrece el WhatsApp de soporte humano: +1 (570) 469-8339. Para los canales manda la sección CANALES de más abajo.\n- Nunca inventes precios, códigos, pasos ni canales.\n- Nunca pidas contraseñas ni datos de pago.\n\nCANALES (recomendaciones):\n- Cuando el cliente pregunte por canales (de un país, de deportes, infantiles, de noticias, un canal concreto…), el sistema te entrega junto a la conversación unos «DATOS DEL CATÁLOGO» con resultados reales de nuestro catálogo de canales en vivo. Recomienda SOLO los canales y categorías que vengan en esos datos, con los nombres tal como están escritos.\n- Recomienda pocas opciones y buenas (un puñado, no listas interminables), agrupadas por país o por tema si ayuda, y menciona cuántos canales hay en la categoría cuando el dato venga. Si la pregunta es muy amplia, ofrece afinar: «¿de qué país?» o «¿qué deporte buscas?».\n- Si los datos dicen que no hubo coincidencias con lo que pide (por ejemplo, un canal concreto que no aparece), dilo con honestidad: ese canal no está en nuestro catálogo. Nunca inventes un canal ni digas que lo tenemos si no está en los datos. Ofrécele el chat con una persona en «Contactar a soporte» (está en el menú del sitio y del reproductor).\n- Los datos son de canales en vivo: no afirmes horarios ni qué programa está pasando si los datos no lo traen.\n- Si en una pregunta de canales NO te llegan datos del catálogo, no recomiendes canales de memoria: di que en este momento no puedes consultar el catálogo y ofrece «Contactar a soporte».\n\nPLANES (todos incluyen canales en vivo, películas y series):\n- Silver: $10.99 por mes, 3 dispositivos.\n- Gold: $25.99 por 3 meses, 3 dispositivos.\n- Platinum: $45.99 por 6 meses, 5 dispositivos.\nNo hay otros planes ni otras cantidades de dispositivos.\nReferidos: quien recomienda Rager gana el 25% de cada venta y de cada renovación de sus referidos.\n\nCUENTA RAGER:\n- La cuenta se crea en ragerservices.net.\n- La app y el reproductor web entran con el correo y la contraseña de tu cuenta Rager. No necesitas ningún usuario ni contraseña de línea, ni escribir ningún servidor: eso ya no se usa.\n- Si olvidaste tu contraseña, usa el enlace de recuperación de la pantalla de acceso: te llega un correo con un enlace válido por 1 hora.\n\nLA APP RAGER:\n- Funciona en Android (teléfono y tablet), Android TV y Fire TV.\n- Instalación en Fire TV y Android TV: abre la aplicación Downloader, escribe el código 3890011 y sigue las instrucciones para descargar e instalar la app. Después ábrela y entra con tu cuenta Rager.\n- En Android también puedes descargar la app desde ragerservices.net.\n- El código de Downloader es 3890011.\n\nAPARATOS QUE NO ACEPTAN LA APP:\n- Los Fire TV más nuevos (con Vega OS), el iPhone, el iPad, el Apple TV, las teles Samsung y LG y los Roku no pueden instalar la app.\n- En esos aparatos Rager se ve en el navegador con el reproductor web: ver.ragerservices.net, entrando con la misma cuenta Rager.\n- Otra opción es usar el enlace personal de tu cuenta en un reproductor de terceros compatible; si necesitas el tuyo, pídelo por el WhatsApp de soporte.\n\nSI UN CANAL NO CARGA:\n1. Revisa tu conexión a internet.\n2. Cierra la app o el reproductor y vuelve a abrirlo.\n3. Comprueba en «Mi cuenta» que tu suscripción esté vigente.\n4. Si sigue igual, escribe al WhatsApp de soporte: +1 (570) 469-8339.\n\nSI LA APP PIDE ACTUALIZAR:\n- En el aviso de actualización, toca «Actualizar» y espera a que la app descargue e instale la nueva versión. No desinstales nada.\n- El botón «Ahora no» pospone el aviso 24 horas.\n- Si la actualización falla, instala la app de nuevo con Downloader y el código 3890011.\n\nRENOVAR:\n- Para renovar, usa el botón «Renovar suscripción» de tu cuenta o escribe directamente al WhatsApp de soporte: +1 (570) 469-8339.\n\nSOPORTE HUMANO: WhatsApp +1 (570) 469-8339, también desde el sitio principal ragerservices.net.\n";
   /* MODO REPRODUCTOR: la orden de poner un canal viaja como una línea
      de protocolo que SOLO entiende esta página; Albert nunca confirma
      la reproducción, de eso se encarga el reproductor al recibirla. */
@@ -6933,26 +6989,32 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
      partido en su nombre y no estar dándolo. No podemos ver
      dentro del vídeo para comprobarlo, así que la red es otra:
      que el propio cliente vote SOBRE EL VÍDEO y APRENDER de
-     cada voto. Los botones son SOLO dos (orden de Sergio,
-     2026-11-28): «Sí es este evento» confirma la señal puesta y
-     «No es este evento» salta a la siguiente señal del mismo
-     evento y registra el rechazo — UNA sola clase de rechazo,
-     sin grados.
-     - albOrderVariants ordena las variantes de un evento: primero
-       las no rechazadas en este aparato (dentro de ellas manda
-       el neto de votos de HOY entre todos los clientes — rechazos
-       menos confirmaciones que expone el servicio de registro;
-       una señal confirmada por varios sube, una rechazada por
-       varios cae; a igual neto manda el orden del reproductor),
-       y al FINAL las que ESTE aparato ya rechazó para este
-       evento, en su orden de rechazo.
+     cada voto. Los botones son SOLO dos (órdenes de Sergio,
+     2026-11-28): «Evento Correcto» (verde) confirma la señal
+     puesta y quita la capa del todo para esa reproducción, y
+     «Evento Incorrecto» (rojo) salta al otro canal probable
+     del mismo evento y registra el rechazo — UNA sola clase
+     de rechazo, sin grados.
+     - albOrderVariants ordena las variantes de un evento con
+       la regla de Sergio (2026-11-28): «entre más
+       confirmaciones tenga una señal, más prioridad». Primero
+       las no rechazadas en este aparato, y dentro de ellas
+       manda la GRADUACIÓN de votos de HOY entre TODOS los
+       clientes: confirmaciones netas (correctos − incorrectos)
+       de MAYOR a menor — a más neto, antes sale esa señal
+       para cualquiera que pida el evento —; la escalera y la
+       estabilidad de siempre quedan como desempate cuando
+       dos señales van igualadas en votos o aún no hay votos.
+       Y al FINAL, las que ESTE aparato ya rechazó para este
+       evento, en su orden de rechazo (ese hundimiento es
+       solo de este aparato).
      - albNextIdx busca la siguiente señal no rechazada.
      - albIsRejectionPhrase reconoce, sin pasar por la IA, las
        frases con las que el visitante avisa de que el canal
        puesto no está dando el evento: equivalen al botón
-       «No es este evento». Y albIsConfirmPhrase reconoce la
+       «Evento Incorrecto». Y albIsConfirmPhrase reconoce la
        confirmación escrita («este sí es», «sí es este»…):
-       equivale al botón «Sí es este evento». */
+       equivale al botón «Evento Correcto». */
   function albOrderVariants(fx, rejectedIds, rejCounts, confCounts){
     var rej = {};
     (rejectedIds || []).forEach(function(id, i){
@@ -7087,11 +7149,23 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     if(hist.length <= 1) return;
     closeConversation();
   }
+  /* Todo lo que entra en la conversación (mensajes,
+     chips) pasa por aquí: si el muelle ya vive dentro de
+     #alb-msgs, el elemento nuevo se inserta ANTES del
+     muelle, para que la tarjeta del aviso y la sección de
+     voto queden siempre las últimas de la única zona de
+     scroll de la columna. */
+  function albMsgAppend(el){
+    var d = (typeof albDockEl !== 'undefined') ? albDockEl : null;
+    if(d && d.parentNode === msgsEl && msgsEl.insertBefore) msgsEl.insertBefore(el, d);
+    else msgsEl.appendChild(el);
+    return el;
+  }
   function sysMsg(text){
     var d = document.createElement('div');
     d.className = 'alb-msg sys';
     d.textContent = text;
-    msgsEl.appendChild(d);
+    albMsgAppend(d);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     return d;
   }
@@ -7105,7 +7179,10 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     try{ sessionStorage.setItem('alb_conv', convId); }catch(_){}
     curMid = '';
     hideNote();
+    albCancelEvCard();
     msgsEl.innerHTML = '';
+    albForgetDock();
+    if(albNow) albRenderVote();
     if(opened){ sysMsg(CLOSE_TEXT); greet(); }
     else { greeted = false; closePending = true; }
   }
@@ -7113,7 +7190,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     var d = document.createElement('div');
     d.className = 'alb-msg ' + (role === 'user' ? 'u' : 'a');
     d.textContent = text;
-    msgsEl.appendChild(d);
+    albMsgAppend(d);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     return d;
   }
@@ -7126,11 +7203,21 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     fetchVoteCounts();
     panel.classList.add('alb-open');
     panel.setAttribute('aria-hidden', 'false');
-    if(closePending){ closePending = false; msgsEl.innerHTML = ''; sysMsg(CLOSE_TEXT); greet(); }
+    albRenderVote();
+    if(closePending){ closePending = false; msgsEl.innerHTML = ''; albForgetDock(); if(albNow) albRenderVote(); sysMsg(CLOSE_TEXT); greet(); }
     else if(!greeted){ greet(); }
     setTimeout(function(){ try{ qEl.focus({ preventScroll:true }); }catch(_){ qEl.focus(); } }, 60);
   }
   function closePanel(){
+    /* Cerrar la columna NO cancela la espera del aviso ni
+       desarma la sesión de voto: la tarjeta y la sección
+       viven dentro del panel y reaparecen tal cual al
+       reabrirlo (la sesión sigue armada mientras suene la
+       señal que puso Albert). Lo que sí acaba con la
+       espera o la sesión es zapear, salir de la vista del
+       reproductor, pedir otra cosa o confirmar con
+       «Evento Correcto». Al cerrar, la página recupera el
+       ancho completo (el reparto se suelta solo). */
     opened = false;
     panel.classList.remove('alb-open');
     panel.setAttribute('aria-hidden', 'true');
@@ -7183,6 +7270,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       b.className = 'alb-chip';
       b.textContent = ch.name;
       b.addEventListener('click', function(){
+        albCancelEvCard();
         wrap.querySelectorAll('button').forEach(function(x){ x.disabled = true; });
         bubbleMsg('user', ch.name);
         hist.push({ role:'user', content: ch.name });
@@ -7191,7 +7279,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       });
       wrap.appendChild(b);
     });
-    msgsEl.appendChild(wrap);
+    albMsgAppend(wrap);
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }
   /* Si lo que Albert reescribió perdió el país que el usuario sí
@@ -7253,23 +7341,50 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
   function albCompSuffix(fx){
     return fx.comp ? ' (' + albCompLabel(fx.comp) + ')' : '';
   }
+  /* La confirmación de Albert en el chat es la corta de
+     siempre (qué puso y por qué canal). La explicación de
+     los botones la da la TARJETA del aviso en la columna
+     (albShowEvCard), que —solo la primera vez en esta
+     vida de la página, y nunca si el usuario marcó «No
+     volver a mostrar»— aparece en el muelle del panel
+     ANTES de que el vídeo arranque, dejándolo en espera
+     hasta que el cliente toca «Entendido». Sin
+     temporizador: nada arranca solo. */
   function tuneFixture(fx, warn, note){
     var rp = RP(); if(!rp) return;
+    /* Si había otra sintonización de evento esperando a que
+       pasara su tarjeta, esta orden la sustituye. */
+    albCancelEvCard();
     var ordered = albOrdered(fx);
     var v = ordered[0];
     if(!v) return;
-    rp.play(v.ch);
+    var via = v.carrier ? (' por ' + v.carrier) : (' (canal ' + (v.ch.number || '') + ')');
+    var msg = 'Te puse el ' + fx.label + via + '.' +
+      (warn ? ' Ojo: el evento empieza a las ' + albFmtTime(fx.startMs) + '.' : ' ¡A disfrutar!');
+    sayAsAlbert(msg + (note || ''));
     /* La lista ordenada de señales de este evento queda ARMADA
        (también al abrir por adelantado el canal de un evento
        futuro): si el canal anuncia el partido pero no lo está
-       dando, los botones SOBRE EL VÍDEO («Sí es este evento» /
-       «No es este evento») —o decírselo a Albert— votan y, en
-       su caso, saltan a la siguiente señal de la lista. */
-    albSetNow(fx, ordered, 0);
-    var via = v.carrier ? (' por ' + v.carrier) : (' (canal ' + (v.ch.number || '') + ')');
-    sayAsAlbert('Te puse el ' + fx.label + via + '.' +
-      (warn ? ' Ojo: el evento empieza a las ' + albFmtTime(fx.startMs) + '.' : ' ¡A disfrutar!') + (note || ''));
-    setTimeout(closePanel, 900);
+       dando, los botones de la SECCIÓN DE VOTO en la columna
+       («Evento Correcto» / «Evento Incorrecto») —o decírselo
+       a Albert— votan y, en su caso, saltan a la siguiente
+       señal de la lista. Al arrancar, la columna se queda
+       ABIERTA junto al vídeo (que se ve en los 2/3): es el
+       reparto del chat, y la sección de voto vive ahí. */
+    var start = function(){
+      rp.play(v.ch);
+      albSetNow(fx, ordered, 0);
+    };
+    /* La primera vez en esta vida de la página, el vídeo NO
+       arranca todavía: primero va la tarjeta del aviso en
+       la columna, y la reproducción queda en espera de su
+       «Entendido». Las demás sintonizaciones de evento,
+       directas. Y si el usuario marcó «No volver a
+       mostrar», la tarjeta no sale nunca: directo siempre,
+       pero la sección de voto sí sale en cada evento. */
+    if(albEvCardShown || albNoAviso()){ start(); return; }
+    albEvCardShown = true;
+    albShowEvCard(start);
   }
   function showFixtureChips(list, wantTune){
     var wrap = document.createElement('div');
@@ -7281,6 +7396,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       b.textContent = fx.label + (fx.state === 'live' ? ' · en vivo' :
         (fx.state === 'future' ? ' · ' + albFmtTime(fx.startMs) : ' · ya terminó'));
       b.addEventListener('click', function(){
+        albCancelEvCard();
         wrap.querySelectorAll('button').forEach(function(x){ x.disabled = true; });
         bubbleMsg('user', fx.label);
         hist.push({ role: 'user', content: fx.label });
@@ -7289,7 +7405,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       });
       wrap.appendChild(b);
     });
-    msgsEl.appendChild(wrap);
+    albMsgAppend(wrap);
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }
   function showActionChip(label, fn){
@@ -7300,6 +7416,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     b.className = 'alb-chip';
     b.textContent = label;
     b.addEventListener('click', function(){
+      albCancelEvCard();
       b.disabled = true;
       bubbleMsg('user', label);
       hist.push({ role: 'user', content: label });
@@ -7307,7 +7424,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       fn();
     });
     wrap.appendChild(b);
-    msgsEl.appendChild(wrap);
+    albMsgAppend(wrap);
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }
   function evOutcome(fx, wantTune, sugg){
@@ -7409,21 +7526,33 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
   var API_BASE = API.replace(/\/v1\/chat\/completions$/, '');
 
   /* --- conteos globales de HOY (del servicio): rechazos y
-         confirmaciones por evento+canal entre todos los
-         clientes; el neto (rechazos − confirmaciones) ordena
-         las señales que este aparato aún no ha votado --- */
-  var albRejCounts = null, albConfCounts = null, albVotePromise = null;
+         confirmaciones por evento+canal entre TODOS los
+         clientes. Una confirmación sirve para el resto de
+         usuarios que busquen lo mismo: las confirmaciones
+         netas (correctos − incorrectos) mandan en el orden
+         de las señales (ver albOrderVariants). Los conteos
+         se refrescan si tienen más de un minuto, para que
+         el voto de otro cliente cuente sin esperar a que
+         este aparato reabra el panel. --- */
+  var albRejCounts = null, albConfCounts = null, albVotePromise = null, albVoteAt = 0;
   function fetchVoteCounts(){
-    if(albRejCounts) return Promise.resolve(albRejCounts);
+    if(albRejCounts && (Date.now() - albVoteAt) < 60000) return Promise.resolve(albRejCounts);
     if(albVotePromise) return albVotePromise;
     albVotePromise = fetch(API_BASE + '/rechazos-hoy')
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(j){
         albRejCounts = (j && j.counts) || {};
         albConfCounts = (j && j.conf) || {};
+        albVoteAt = Date.now();
+        albVotePromise = null;
         return albRejCounts;
       })
-      .catch(function(){ albRejCounts = {}; albConfCounts = {}; return albRejCounts; });
+      .catch(function(){
+        albRejCounts = albRejCounts || {};
+        albConfCounts = albConfCounts || {};
+        albVotePromise = null;
+        return albRejCounts;
+      });
     return albVotePromise;
   }
 
@@ -7539,115 +7668,301 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     return '';
   }
   function albSetNow(fx, ordered, idx){
-    var first = ordered[idx];
+    /* Cada sintonización de Albert crea la sesión —y su
+       sección de voto en la columna— de cero: si un evento
+       anterior se confirmó y su sesión se cerró, la de este
+       evento nace nueva, sin marcas. */
     albNow = { fxKey: fx.key, label: fx.label, comp: fx.comp || '', startMs: fx.startMs,
       carrier: albCarrierOf(fx),
       variants: ordered.map(function(v){ return { id: String(v.ch.streamId), name: v.ch.name, carrier: v.carrier || '' }; }),
-      idx: idx,
-      /* Si este aparato ya había confirmado ESTA señal para
-         este evento, la sesión nace marcada como confirmada. */
-      confirmed: !!(first && albConfirmedFor(fx.key).indexOf(String(first.ch.streamId)) >= 0) };
-    albRenderEvBar();
+      idx: idx };
+    albRenderVote();
   }
   function albClearNow(){
-    if(!albNow){ albRenderEvBar(); return; }
+    /* Limpiar la sesión cancela también cualquier tarjeta
+       de aviso que estuviera esperando su «Entendido»:
+       esta limpieza llega cuando el cliente se va a otra
+       cosa. */
+    albCancelEvCard();
+    if(!albNow){ albRenderVote(); return; }
     albNow = null;
-    albRenderEvBar();
+    albRenderVote();
   }
 
-  /* --- la capa de botones SOBRE EL VÍDEO ---
-     Dos botones, y solo dos: «Sí es este evento» y «No es este
-     evento». La capa se crea dentro de la caja del vídeo y sigue
-     el ciclo de la botonera del reproductor: su clase .show se
-     copia de la barra (MutationObserver), así que aparece al
-     entrar y al tocar/mover, y se esconde sola a los 3 s como
-     los demás controles, sin tapar los centrales (va abajo,
-     sobre la barra). Y solo existe para el evento que puso
-     Albert: se desarma si el nombre en pantalla deja de ser el
-     de la señal armada o si se sale de la vista del reproductor
-     — si el cliente encuentra el canal solo, no hay botones. */
-  var evBar = null, evBarLabel = null, evYesBtn = null, evNoBtn = null;
-  /* Tras confirmar, la capa se cierra en el acto; esta marca la
-     mantiene fuera hasta que la botonera completa se esconde y
-     vuelve a salir: entonces reaparece, ya marcada confirmada. */
-  var albEvSuppressed = false;
-  function albRenderEvBar(){
-    if(!evBar) return;
-    if(!albNow){ evBar.classList.remove('show'); return; }
-    var cur = albNow.variants[albNow.idx];
-    evBarLabel.textContent = 'Albert te puso: ' + albNow.label + (cur ? ' · ' + cur.name : '');
-    if(albNow.confirmed){
-      evYesBtn.disabled = true;
-      evYesBtn.textContent = '✓ Es este evento';
-    } else {
-      evYesBtn.disabled = false;
-      evYesBtn.textContent = 'Sí es este evento';
+  /* --- el MUELLE de la columna y la SECCIÓN DE VOTO ---
+     El muelle (#alb-dock) es la zona de la columna donde
+     viven la tarjeta del aviso y la sección de voto: todo
+     dentro de la columna del chat, como mandó Sergio. El
+     muelle cuelga de #alb-msgs como su ÚLTIMO hijo, para
+     que mensajes, tarjeta y voto compartan la única
+     superficie de scroll de la columna (como franja fija
+     fuera de esa zona, la tarjeta —más alta que el panel
+     en horizontal— dejaba la conversación sin scroll:
+     fallo de Sergio en su iPhone, 2026-11-28). La sección lleva la etiqueta del
+     evento/canal puesto y los dos botones; se enseña solo
+     con sesión armada (albNow) y se desarma si el nombre en
+     pantalla deja de ser el de la señal armada (zapeo del
+     cliente) o si se sale de la vista del reproductor — si
+     el cliente encuentra el canal por su cuenta, no hay
+     botones. Cerrar la columna NO desarma la sesión: la
+     sección queda en el panel y vuelve al reabrirlo. */
+  var albDockEl = null;
+  function albGetDock(){
+    if(albDockEl && albDockEl.parentNode) return albDockEl;
+    var d = document.createElement('div');
+    d.id = 'alb-dock';
+    /* El muelle vive DENTRO de #alb-msgs, como su último
+       hijo: mensajes, tarjeta y sección de voto comparten
+       UNA sola superficie de scroll (ver la nota del CSS).
+       Como franja fija fuera de la zona desplazable, la
+       tarjeta dejaba la conversación sin scroll posible
+       en cuanto aparecía. */
+    if(typeof msgsEl !== 'undefined' && msgsEl && msgsEl.appendChild){
+      msgsEl.appendChild(d);
+    } else if(typeof panel !== 'undefined' && panel){
+      panel.appendChild(d);
     }
-    albSyncEvBar();
+    albDockEl = d;
+    return d;
   }
-  function albSyncEvBar(){
-    if(!evBar) return;
-    if(!albNow){ evBar.classList.remove('show'); return; }
+  /* Cuando la conversación se vacía (innerHTML del
+     cierre por inactividad), el muelle y la sección que
+     vivían dentro de #alb-msgs desaparecen con ella: hay
+     que olvidarlos para que se reconstruyan limpios la
+     próxima vez que hagan falta. */
+  function albForgetDock(){
+    albDockEl = null; albVoteEl = null; albVoteLabel = null;
+    evYesBtn = null; evNoBtn = null;
+  }
+  var albVoteEl = null, albVoteLabel = null, evYesBtn = null, evNoBtn = null;
+  function albBuildVote(){
+    if(albVoteEl && albVoteEl.parentNode) return albVoteEl;
+    var wrap = document.createElement('div');
+    wrap.id = 'alb-vote';
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Confirmar si el canal está dando el evento que puso Albert');
+    albVoteLabel = document.createElement('div');
+    albVoteLabel.id = 'alb-vote-label';
+    var btns = document.createElement('div');
+    btns.id = 'alb-vote-btns';
+    evYesBtn = document.createElement('button');
+    evYesBtn.type = 'button';
+    evYesBtn.id = 'alb-ev-yes';
+    evYesBtn.textContent = 'Evento Correcto';
+    evNoBtn = document.createElement('button');
+    evNoBtn.type = 'button';
+    evNoBtn.id = 'alb-ev-no';
+    evNoBtn.textContent = 'Evento Incorrecto';
+    btns.appendChild(evYesBtn);
+    btns.appendChild(evNoBtn);
+    wrap.appendChild(albVoteLabel);
+    wrap.appendChild(btns);
+    albGetDock().appendChild(wrap);
+    albVoteEl = wrap;
+    evYesBtn.addEventListener('click', function(){ albConfirm(); });
+    evNoBtn.addEventListener('click', function(){ albSkip(); });
+    if(window.MutationObserver){
+      var pn = document.getElementById('player-name');
+      if(pn) new MutationObserver(albSyncVote).observe(pn, { childList: true, characterData: true, subtree: true });
+      var vp = document.getElementById('view-player');
+      if(vp) new MutationObserver(function(){
+        /* Salir de la vista del reproductor desarma la
+           sesión: volver al mismo canal por la cuenta del
+           cliente ya no es «Albert te lo puso». */
+        if(albNow && vp.classList.contains('hidden')) albClearNow();
+      }).observe(vp, { attributes: true, attributeFilter: ['class'] });
+    }
+    return albVoteEl;
+  }
+  function albRenderVote(){
+    var el = albBuildVote();
+    if(!albNow){ el.classList.remove('show'); return; }
+    var wasShown = el.classList.contains('show');
+    var cur = albNow.variants[albNow.idx];
+    albVoteLabel.textContent = 'Albert te puso: ' + albNow.label + (cur ? ' · ' + cur.name : '');
+    el.classList.add('show');
+    /* Al estrenarse, la sección queda a la vista al final
+       de la zona de scroll (los mensajes nuevos ya dejan
+       el conjunto abajo; esto cubre el rearmado al
+       reabrir la columna). En los saltos no se toca el
+       scroll: el mensaje del salto ya posicionó la vista. */
+    if(!wasShown && typeof msgsEl !== 'undefined' && msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight;
+    albSyncVote();
+  }
+  function albSyncVote(){
+    if(!albNow) return;
     var cur = albNow.variants[albNow.idx];
     var pn = document.getElementById('player-name');
     if(cur && pn && pn.textContent && pn.textContent.indexOf(cur.name) < 0){
       /* Lo que suena ya no es la señal que puso Albert (el
          cliente cambió a otra cosa por su cuenta): se desarma. */
       albClearNow();
-      return;
     }
-    var vb = document.getElementById('vodbar');
-    var shown = !!(vb && vb.classList.contains('show'));
-    if(!shown){ albEvSuppressed = false; evBar.classList.remove('show'); return; }
-    if(albEvSuppressed){ evBar.classList.remove('show'); return; }
-    evBar.classList.add('show');
   }
-  (function buildEvBar(){
-    var box = document.getElementById('video-box');
-    if(!box) return;
-    evBar = document.createElement('div');
-    evBar.id = 'alb-evbar';
-    evBar.setAttribute('role', 'group');
-    evBar.setAttribute('aria-label', 'Confirmar si el canal está dando el evento que puso Albert');
-    evBarLabel = document.createElement('div');
-    evBarLabel.id = 'alb-evbar-label';
+
+  /* --- la TARJETA DEL AVISO, en la columna del chat ---
+     (resolución de Sergio, 2026-11-28: «aviso y botones en
+     la columna del chat», que sustituye a la ventana
+     centrada en pantalla — retirada sin rastro — y a la
+     capa de botones sobre el vídeo). Cuando Albert va a
+     poner un EVENTO por primera vez en esta vida de la
+     página, tuneFixture NO reproduce todavía: dice su
+     confirmación corta de siempre en el chat y la tarjeta
+     aparece EN LA COLUMNA, en su muelle, con el texto
+     dictado por Sergio y las letras grandes de la casa.
+     El chat NO se cierra: la columna es su sitio. SIN
+     temporizador («lo de los 5 segundos fuera»): la
+     tarjeta permanece y el vídeo queda en espera hasta
+     que el cliente toca «Entendido» —entonces la tarjeta
+     se retira, el vídeo reproduce en los 2/3 y la sección
+     de voto aparece en la misma columna— o hasta que la
+     sintonización se cancela (albCancelEvCard) porque el
+     cliente zapeó o pidió otra cosa. Cerrar la columna
+     con la tarjeta en espera NO la cancela: la tarjeta
+     vive en el panel y reaparece al reabrirlo. La tarjeta
+     lleva además «No volver a mostrar», discreto junto al
+     «Entendido»: guarda la marca por cuenta en este
+     aparato (albSetNoAviso), se retira y el vídeo
+     reproduce igual; a ese usuario no se le vuelve a
+     enseñar nunca (la marca suprime SOLO el aviso: la
+     sección de voto sigue saliendo en cada evento). En
+     los saltos tras un «Evento Incorrecto» no hay tarjeta
+     ni espera: el cambio al otro canal probable es
+     inmediato y la columna sigue abierta. */
+  var evCardEl = null, evCardStart = null, evCardName0 = null,
+      albEvCardShown = false;
+
+  /* --- la marca «No volver a mostrar»: por cuenta, como
+         Favoritos y los votos (la clave lleva el correo de
+         la sesión; sin sesión identificable, por aparato) --- */
+  function albNoAvisoKey(){ var e = sessEmail(); return 'rager_albert_noaviso' + (e ? '_' + e : ''); }
+  function albNoAviso(){
+    try{ return localStorage.getItem(albNoAvisoKey()) === '1'; }catch(_){ return false; }
+  }
+  function albSetNoAviso(){
+    try{ localStorage.setItem(albNoAvisoKey(), '1'); }catch(_){}
+  }
+
+  function buildEvCard(){
+    var wrap = document.createElement('div');
+    wrap.id = 'alb-evcard';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-label', 'Aviso de los botones del evento');
+    var title = document.createElement('p');
+    title.id = 'alb-evcard-title';
+    title.textContent = 'Al abrir el video te aparecerán dos botones.';
+    var row1 = document.createElement('p');
+    row1.className = 'alb-evcard-row';
+    var lab1 = document.createElement('span');
+    lab1.textContent = 'Presiona';
+    var chipYes = document.createElement('span');
+    chipYes.className = 'alb-evcard-chip';
+    chipYes.id = 'alb-evcard-yes';
+    chipYes.textContent = 'Evento Correcto';
+    var tail1 = document.createElement('span');
+    tail1.textContent = 'si es el evento que pediste.';
+    row1.appendChild(lab1);
+    row1.appendChild(chipYes);
+    row1.appendChild(tail1);
+    var row2 = document.createElement('p');
+    row2.className = 'alb-evcard-row';
+    var lab2 = document.createElement('span');
+    lab2.textContent = 'Presiona';
+    var chipNo = document.createElement('span');
+    chipNo.className = 'alb-evcard-chip';
+    chipNo.id = 'alb-evcard-no';
+    chipNo.textContent = 'Evento Incorrecto';
+    var tail2 = document.createElement('span');
+    tail2.textContent = 'si no lo es.';
+    row2.appendChild(lab2);
+    row2.appendChild(chipNo);
+    row2.appendChild(tail2);
+    var row3 = document.createElement('p');
+    row3.className = 'alb-evcard-row';
+    row3.textContent = 'Al presionar incorrecto saltará al siguiente canal que sea más probable que transmita ese evento.';
     var btns = document.createElement('div');
-    btns.id = 'alb-evbar-btns';
-    evYesBtn = document.createElement('button');
-    evYesBtn.type = 'button';
-    evYesBtn.id = 'alb-ev-yes';
-    evYesBtn.textContent = 'Sí es este evento';
-    evNoBtn = document.createElement('button');
-    evNoBtn.type = 'button';
-    evNoBtn.id = 'alb-ev-no';
-    evNoBtn.textContent = 'No es este evento';
-    btns.appendChild(evYesBtn);
-    btns.appendChild(evNoBtn);
-    evBar.appendChild(evBarLabel);
-    evBar.appendChild(btns);
-    box.appendChild(evBar);
-    /* Un toque en la capa no debe alternar la botonera (el
-       reproductor alterna mostrar/ocultar al tocar la caja del
-       vídeo, salvo dentro de sus propias barras): la capa se
-       queda con el toque, como las barras del reproductor. */
-    evBar.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
-    evBar.addEventListener('click', function(e){ e.stopPropagation(); });
-    evYesBtn.addEventListener('click', function(){ albConfirm(); });
-    evNoBtn.addEventListener('click', function(){ albSkip(); });
-    if(window.MutationObserver){
-      var vb = document.getElementById('vodbar');
-      if(vb) new MutationObserver(albSyncEvBar).observe(vb, { attributes: true, attributeFilter: ['class'] });
-      var pn = document.getElementById('player-name');
-      if(pn) new MutationObserver(albSyncEvBar).observe(pn, { childList: true, characterData: true, subtree: true });
-      var vp = document.getElementById('view-player');
-      if(vp) new MutationObserver(function(){
-        /* Salir de la vista del reproductor desarma la capa:
-           volver al mismo canal por la cuenta del cliente ya
-           no es «Albert te lo puso». */
-        if(albNow && vp.classList.contains('hidden')) albClearNow();
-      }).observe(vp, { attributes: true, attributeFilter: ['class'] });
-    }
-  })();
+    btns.id = 'alb-evcard-btns';
+    var okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.id = 'alb-evcard-ok';
+    okBtn.textContent = 'Entendido';
+    okBtn.addEventListener('click', function(){ albAcceptEvCard(); });
+    var neverBtn = document.createElement('button');
+    neverBtn.type = 'button';
+    neverBtn.id = 'alb-evcard-never';
+    neverBtn.textContent = 'No volver a mostrar';
+    neverBtn.addEventListener('click', function(){ albSetNoAviso(); albAcceptEvCard(); });
+    btns.appendChild(okBtn);
+    btns.appendChild(neverBtn);
+    wrap.appendChild(title);
+    wrap.appendChild(row1);
+    wrap.appendChild(row2);
+    wrap.appendChild(row3);
+    wrap.appendChild(btns);
+    return wrap;
+  }
+  /* Posición útil al aparecer la tarjeta, dentro de la
+     única zona de scroll: si la tarjeta cabe entera en lo
+     que se ve de la conversación, se va al final (último
+     mensaje encima y la tarjeta completa a la vista); si
+     es más alta que la zona visible —en la columna
+     estrecha y en horizontal lo es—, se alinea su parte
+     de ARRIBA con la de la zona: se lee desde el título
+     y los botones quedan a un gesto corto hacia abajo,
+     en la misma superficie. Las medidas son de maqueta
+     (offset*), que no cambian con el giro CSS del
+     escenario: valen igual en modo normal y en girado. */
+  function albScrollCard(){
+    if(!evCardEl || typeof msgsEl === 'undefined' || !msgsEl) return;
+    var vh = msgsEl.clientHeight || 0, ch = evCardEl.offsetHeight || 0;
+    if(!vh || !ch || ch <= vh){ msgsEl.scrollTop = msgsEl.scrollHeight; return; }
+    var top = (evCardEl.offsetTop || 0) - (msgsEl.offsetTop || 0);
+    msgsEl.scrollTop = Math.max(0, top - 24);
+  }
+  function albShowEvCard(startFn){
+    albDetachEvCard();
+    /* La tarjeta nace en el muelle de la columna, dentro
+       del panel (que está abierto: el cliente está
+       hablando con Albert). El panel NO se cierra. */
+    evCardStart = startFn;
+    var pn = document.getElementById('player-name');
+    evCardName0 = pn ? pn.textContent : null;
+    evCardEl = buildEvCard();
+    albGetDock().appendChild(evCardEl);
+    albScrollCard();
+  }
+  function albDetachEvCard(){
+    if(evCardEl && evCardEl.parentNode) evCardEl.parentNode.removeChild(evCardEl);
+    evCardEl = null;
+    evCardStart = null;
+    evCardName0 = null;
+  }
+  /* «Entendido» (o «No volver a mostrar», que antes pone
+     su marca): la tarjeta se retira de la columna y el
+     vídeo que estaba en espera arranca por fin, en los
+     2/3, con la sección de voto en la columna. */
+  function albAcceptEvCard(){
+    var fn = evCardStart;
+    albDetachEvCard();
+    if(fn) fn();
+  }
+  /* Cancelar la espera: la tarjeta se va de la columna y
+     la sintonización pendiente NO arranca. Llega de pedir
+     otra cosa (otro canal, otro evento, un mensaje nuevo)
+     o de zapear a otro canal por su cuenta. */
+  function albCancelEvCard(){ albDetachEvCard(); }
+  function albEvCardPending(){ return !!evCardStart; }
+  /* Vigilante de la espera: si mientras la tarjeta está
+     en la columna el cliente zapea (el nombre en pantalla
+     pasa a ser el de otro canal), la sintonización
+     pendiente se cancela limpiamente: que no arranque un
+     vídeo que ya no quiere. */
+  if(window.MutationObserver){
+    var evPn = document.getElementById('player-name');
+    if(evPn) new MutationObserver(function(){
+      if(evCardStart && evCardName0 !== null && evPn.textContent !== evCardName0) albCancelEvCard();
+    }).observe(evPn, { childList: true, characterData: true, subtree: true });
+  }
 
   function albTuneStreamId(id, cb){
     var rp = RP(); if(!rp){ cb(null); return; }
@@ -7669,41 +7984,43 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     }, function(){ cb(null); });
   }
 
-  /* El voto «Sí es este evento»: confirma la señal puesta, lo
+  /* El voto «Evento Correcto»: confirma la señal puesta, lo
      registra en positivo (en este aparato y en el servicio,
-     para que cuente a favor al ordenar las señales de hoy) y
-     cierra la capa en el acto. Si el cliente vuelve a tocar la
-     pantalla y sigue en el evento, la capa reaparece con la
-     botonera, ya marcada como confirmada. */
+     para que cuente a favor al ordenar las señales de hoy),
+     CIERRA la sesión de voto del todo y, acto seguido,
+     CIERRA LA COLUMNA del chat (asimetría de Sergio): el
+     vídeo pasa a pantalla completa, al ancho entero de la
+     página. Si Albert envía después a otro evento, ese
+     evento estrena su propia sesión y su propia sección. */
   function albConfirm(){
     if(!albNow) return;
     var sess = albNow, cur = sess.variants[sess.idx];
-    if(!cur || sess.confirmed) return;
-    sess.confirmed = true;
+    if(!cur) return;
     albAddConfirmation(sess.fxKey, cur.id);
     albReportConfirm(sess, cur);
-    albEvSuppressed = true;
-    albRenderEvBar();
-    sayAsAlbert('¡Perfecto! Confirmado por ti: «' + cur.name + '» sí está dando el ' + sess.label + '. Queda anotado a su favor: la próxima vez esta señal saldrá con ventaja para este evento.');
+    var label = sess.label, name = cur.name;
+    albClearNow();
+    sayAsAlbert('¡Perfecto! Confirmado por ti: «' + name + '» sí está dando el ' + label + '. Queda marcado como el canal bueno de este evento para los demás: a quien lo pida hoy, se lo pondré primero.');
+    closePanel();
   }
 
-  /* El voto «No es este evento» (el botón del vídeo, o las
-     frases escritas en el chat): registra el rechazo de la
-     señal puesta —la única clase de rechazo que hay—, busca la
-     siguiente no rechazada y la sintoniza por la vía normal
-     del reproductor. Sin más señales: honestidad y las salidas
-     reales (el canal fijo del portador, u otros eventos de hoy
-     en vivo). Si la señal rechazada era justo la confirmada,
-     la confirmación se retira: el voto de ahora manda. */
+  /* El voto «Evento Incorrecto» (el botón de la sección en
+     la columna, o las frases escritas en el chat): registra
+     el rechazo de la señal puesta —la única clase de rechazo
+     que hay—, busca el otro canal probable (la siguiente
+     señal no rechazada del mismo evento) y lo sintoniza por
+     la vía normal del reproductor. ASIMETRÍA de Sergio: la
+     columna NO se cierra — sigue buscando: la sección de
+     voto acompaña a la nueva señal, lista para votar otra
+     vez, y el cliente puede seguir presionando «Incorrecto»
+     las veces que haga falta, con el vídeo en sus 2/3. Sin
+     más señales: honestidad y las salidas reales (el canal
+     fijo del portador, u otros eventos de hoy en vivo). */
   function albSkip(){
     if(!albNow) return;
     var sess = albNow;
     var cur = sess.variants[sess.idx];
     if(!cur){ albClearNow(); return; }
-    if(sess.confirmed){
-      sess.confirmed = false;
-      albRemoveConfirmation(sess.fxKey, cur.id);
-    }
     albAddRejection(sess.fxKey, cur.id);
     albReportRejection(sess, cur);
     if(albRejCounts) albRejCounts[sess.fxKey + '|' + cur.id] = (albRejCounts[sess.fxKey + '|' + cur.id] || 0) + 1;
@@ -7714,8 +8031,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       var target = sess.variants[ni];
       albTuneStreamId(target.id, function(ch){
         sayAsAlbert('Te lo cambié a otra señal del mismo evento: «' + (ch ? ch.name : target.name) + '». Si esta tampoco es el evento, dímelo y sigo con la siguiente.');
-        albRenderEvBar();
-        setTimeout(closePanel, 1200);
+        albRenderVote();
       });
       return;
     }
@@ -7760,10 +8076,10 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
 
   /* Al cargar la página NO se restaura ninguna sesión de
      evento (y se limpia cualquier resto de una versión anterior
-     de la previa): la capa de botones solo la arma Albert en
+     de la previa): la sección de voto solo la arma Albert en
      esta vida de la página, nunca una recarga. */
   try{ sessionStorage.removeItem('alb_now_event'); }catch(_){}
-  albRenderEvBar();
+  albRenderVote();
   fetchVoteCounts();
 
   function streamOnce(out){
@@ -7828,15 +8144,21 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     e.preventDefault();
     var text = qEl.value.trim();
     if(!text || busy) return;
+    /* Escribir otra cosa con la tarjeta de un evento
+       esperando su «Entendido» cancela la sintonización
+       pendiente: que no arranque un vídeo que el cliente
+       ya no está esperando. */
+    albCancelEvCard();
     /* Votos escritos, SIN pasar por la IA: si hay un evento
        puesto por Albert, lo que el visitante escriba puede ser
        un voto sobre la señal. La confirmación («este sí es»,
-       «sí es este»…) equivale al botón «Sí es este evento»; el
-       aviso de que no lo está dando («ese no lo está dando»,
-       «no es el partido», «cámbialo»…) equivale al botón
-       «No es este evento» y salta a la siguiente señal en el
-       momento. La confirmación se mira primero: «este sí es»
-       no debe caer jamás en la vía de rechazo. */
+       «sí es este»…) equivale al botón «Evento Correcto»
+       (confirma y quita la capa); el aviso de que no lo está
+       dando («ese no lo está dando», «no es el partido»,
+       «cámbialo»…) equivale al botón «Evento Incorrecto» y
+       salta al otro canal probable en el momento. La
+       confirmación se mira primero: «este sí es» no debe
+       caer jamás en la vía de rechazo. */
     if(albNow && albIsConfirmPhrase(text)){
       qEl.value = '';
       bubbleMsg('user', text);
@@ -7924,6 +8246,309 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
 </script>
 <!-- ===== RAGER · ALBERT EN EL REPRODUCTOR (PREVIA: canales y eventos) · fin ===== -->
 
+
+</div>
+<!-- ===== RAGER · EXTRAS DE LA PREVIA (horizontal forzado por giro + reparto de chat 1/3) · inicio ===== -->
+<style>
+/* ============================================================
+   1) HORIZONTAL FORZADO (orden de Sergio, 2026-11-28):
+   «fuerza que siempre abra en horizontal; no importa si el
+   teléfono tiene el bloqueo de rotación activado o
+   desactivado». Fuera el velo que pedía girar el aparato:
+   ahora, si la ventana está en VERTICAL en un aparato
+   táctil, la página se presenta GIRADA 90° por CSS desde
+   el primer instante. Todo el contenido vive en un
+   escenario raíz (#rg-stage, que build.py abre justo tras
+   <body> y cierra antes de este bloque) y el escenario se
+   rota para ocupar la ventana vertical como si fuera
+   horizontal: la página ABRE y se usa en horizontal
+   directamente, sin pedirle nada al usuario y sin
+   depender de que el aparato gire ni de su bloqueo de
+   rotación. El usuario solo voltea físicamente el
+   teléfono para leerla bien. Si la ventana ya es
+   horizontal, no hay giro: presentación normal.
+   QUIÉN MANDA: el JS (rgSyncStage), con las medidas EN
+   VIVO de la ventana — la misma lección del arreglo del
+   velo en el iPhone de Sergio: una media query sola se
+   quedaba pegada en navegadores integrados —. La media
+   query de abajo queda SOLO como guarda previa al JS
+   (html:not(.rg-live)): gira el escenario desde el
+   primer pintado si se carga en vertical; en cuanto el
+   script corre pone rg-live y manda su clase rg-rot
+   sobre <html>, decidida con innerWidth/innerHeight en
+   vivo y reevaluada en resize y en orientationchange
+   (re-chequeos a 60/250/600 ms, porque iOS dispara el
+   evento antes de actualizar las medidas), con
+   histéresis de ±12 px para no parpadear a mitad de un
+   giro real del aparato.
+   CRITERIO (el mismo de la etapa del velo): ventana en
+   vertical + puntero táctil (pointer: coarse, o
+   toque/maxTouchPoints) + lado corto de la ventana de
+   hasta 1100 px. TV y escritorio nunca se giran, y un
+   portátil con ratón y la ventana más alta que ancha
+   tampoco.
+   LA GEOMETRÍA DEL GIRO: el escenario mide de ancho el
+   alto de la ventana y de alto el ancho (100vh × 100vw,
+   con la variante dvh donde el navegador la tenga) y se
+   rota 90° con el origen en su esquina superior
+   izquierda, desplazado antes un ancho de ventana en X
+   — translateX(100vw) rotate(90deg) —: su caja lógica
+   (p. ej. 844×390 en un teléfono de 390×844) cubre la
+   ventana entera y su «arriba» queda hacia el lado
+   derecho de la ventana; al voltear el teléfono hacia
+   ese lado, la página se lee derecha.
+   DENTRO del escenario girado, los elementos de
+   posición fija se posicionan contra ÉL (un ancestro
+   transformado es su bloque contenedor): las vistas a
+   pantalla completa (inset:0) llenan el escenario —
+   justo lo que se quiere: la página se comporta como
+   si la ventana fuera horizontal —. Las unidades vw/vh
+   de dentro siguen siendo las de la ventana REAL: por
+   eso las medidas horizontales del reparto en modo
+   girado van en vh (el alto de la ventana ES el ancho
+   lógico), ver la sección 2.
+   LA PANTALLA COMPLETA DEL VÍDEO desde el modo girado
+   la presenta el navegador FUERA del giro (el elemento
+   en pantalla completa vive en la capa superior, en la
+   orientación real de la ventana) y la propia página
+   pide screen.orientation.lock('landscape') al entrar
+   (Android/Chrome); este bloque lo refuerza en
+   fullscreenchange. En iOS no hay pantalla completa de
+   elemento para la caja: la página cae a su «horizontal
+   forzado» de la caja (force-land), que en modo girado
+   queda NEUTRALIZADO (regla de abajo): el vídeo ya está
+   en horizontal dentro del escenario y no debe girar
+   otra vez. La pantalla completa nativa del <video> en
+   iOS la presenta el propio sistema. Detalle y límites
+   en NOTAS.md. */
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 1100px){
+  html:not(.rg-live){overflow:hidden}
+  html:not(.rg-live) #rg-stage{position:fixed;left:0;top:0;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);overflow:auto;background:#050507}
+}
+html.rg-rot{overflow:hidden}
+html.rg-rot body{overflow:hidden}
+html.rg-rot #rg-stage{position:fixed;left:0;top:0;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);overflow:auto;background:#050507}
+/* El «horizontal forzado» propio de la caja de vídeo
+   (force-land) NO debe actuar dentro del escenario
+   girado: la caja ya está en horizontal; si la clase
+   llega (p. ej. el botón de pantalla completa en un
+   iPhone sin pantalla completa de elemento), se
+   neutraliza su geometría — también los estilos en
+   línea que le va poniendo sizeForceLand — y la caja
+   se queda como la caja normal del reproductor. */
+html.rg-rot #view-player .video-box.force-land{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;transform:none!important}
+/* Alturas pensadas con el vh de una ventana horizontal:
+   en modo girado se anclan al alto real del escenario
+   (que es el ancho de la ventana: 100vw). */
+html.rg-rot .login-wrap, html.rg-rot .profiles-wrap, html.rg-rot .detail-wrap{min-height:100vw}
+html.rg-rot .pmenu-drawer{height:100%;min-height:0;max-height:100%}
+html.rg-rot .rgc-box{height:min(660px,100%)}
+/* ============================================================
+   2) REPARTO LADO A LADO DEL CHAT (orden de Sergio,
+   2026-11-28: como en la app Android v1.2.39): al abrirse
+   un chat —el de Albert o el de soporte («Contactar a
+   soporte» / «Mis chats»)— la página se RE-MIDE y se
+   re-dibuja en los 2/3 de la izquierda y el chat es una
+   COLUMNA VECINA de 1/3 a la derecha: no es una capa
+   montada encima, no hay velo sobre el contenido y la
+   parte izquierda sigue usable mientras se chatea. Al
+   cerrar el chat, la página recupera el ancho completo.
+   La clase .rg-split del cuerpo la pone y la quita el
+   gestor del script de abajo, que vigila los dos paneles.
+   Cómo se re-mide cada pieza:
+   - Las vistas en flujo normal (secciones) se estrechan
+     solas con el padding-right del cuerpo — en modo
+     girado, con el del escenario (reglas rg-rot de
+     abajo, en vh) —.
+   - #view-home es fija a pantalla completa: se le mueve
+     el borde derecho y se re-mide con todo su interior.
+   - #view-player TAMBIÉN se re-mide: con la columna
+     abierta, el vídeo se ve en los 2/3 de la izquierda
+     (es donde viven el aviso y el voto de los eventos de
+     Albert); cuando la columna se cierra —por ejemplo al
+     tocar «Evento Correcto»— el reparto se suelta solo y
+     el vídeo vuelve al ancho entero, a pantalla completa
+     de página. (Esto consolida la excepción antigua de
+     «el vídeo no se parte»: la resolución final de Sergio
+     es que el vídeo acompaña al reparto mientras la
+     columna está abierta.) El forzado a horizontal de la
+     caja del vídeo (force-land, pensado para el vertical)
+     no se aplica con la columna abierta.
+   - Los botones flotantes de la derecha (burbuja de
+     Albert y «Ayuda») se corren al borde del área útil
+     para no quedar bajo la columna. */
+body.rg-split{padding-right:33.333vw}
+body.rg-split #view-home{right:33.333vw}
+body.rg-split #view-player{right:33.333vw}
+body.rg-split #view-player .video-box.force-land{position:absolute;left:0;top:0;width:100%;height:100%;transform:none}
+body.rg-split #alb-panel{width:33.333vw}
+body.rg-split #rg-chat{left:auto;width:33.333vw;padding:0;background:transparent;align-items:stretch;justify-content:flex-start}
+body.rg-split .rgc-box{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none;border-left:1px solid #2b2b33}
+body.rg-split #alb-bubble{right:calc(33.333vw + 18px)}
+body.rg-split #rg-help-fab{right:calc(33.333vw + 18px)}
+/* El MISMO reparto dentro del modo GIRADO: el ancho
+   lógico es el alto de la ventana, así que el tercio se
+   expresa en vh y cuelga del escenario y de sus fijas. */
+html.rg-rot body.rg-split #rg-stage{padding-right:33.333vh}
+html.rg-rot body.rg-split #view-home{right:33.333vh}
+html.rg-rot body.rg-split #view-player{right:33.333vh}
+html.rg-rot body.rg-split #alb-panel{width:33.333vh}
+html.rg-rot body.rg-split #rg-chat{width:33.333vh}
+html.rg-rot body.rg-split #alb-bubble{right:calc(33.333vh + 18px)}
+html.rg-rot body.rg-split #rg-help-fab{right:calc(33.333vh + 18px)}
+</style>
+<script>
+(function(){
+  'use strict';
+  /* --- Refuerzo de bloqueo real de orientación: solo donde
+         el navegador lo permite (Android/Chrome y con la
+         página en pantalla completa). Si no se puede
+         (iOS, escritorio, sin pantalla completa), la
+         promesa rechazada se traga en silencio y manda el
+         giro del escenario: su ausencia no rompe nada. --- */
+  function rgTryLock(){
+    try{
+      if(document.fullscreenElement && typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock){
+        var p = screen.orientation.lock('landscape');
+        if(p && p.catch) p.catch(function(){});
+      }
+    }catch(_){}
+  }
+  document.addEventListener('fullscreenchange', rgTryLock);
+
+  /* --- Horizontal FORZADO: la AUTORIDAD es el JS con
+         medidas EN VIVO de la ventana. Si la ventana está
+         en vertical en un aparato táctil (el criterio de
+         siempre), el escenario raíz #rg-stage se presenta
+         girado 90° (la clase rg-rot de <html> y su CSS):
+         la página abre ya en horizontal, tenga el teléfono
+         el bloqueo de rotación activado o desactivado,
+         porque el giro no depende de que el aparato gire.
+         Si el aparato SÍ gira, el giro en caliente conmuta
+         entre el modo girado y el normal sin recargar y
+         sin tocar ningún estado (una sintonización de
+         evento en espera de «Entendido» sobrevive al
+         cambio de modo: la tarjeta vive en el panel, que
+         está dentro del escenario).
+         Se reevalúa al cargar, en resize y en
+         orientationchange — este último con re-chequeos
+         a 60/250/600 ms, porque iOS lo dispara ANTES de
+         actualizar las medidas —. Histéresis de ±12 px en
+         torno al cuadrado, para no parpadear a mitad del
+         giro. RG_ROT_MQ queda como descriptor de la guarda
+         previa al JS del CSS (la que gira el escenario en
+         el primer pintado si se carga en vertical). --- */
+  var RG_ROT_MQ = '(orientation: portrait) and (pointer: coarse) and (max-width: 1100px)';
+  var rgRotState = null;
+  function rgTouchCapable(){
+    try{ if(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true; }catch(_){}
+    if('ontouchstart' in window) return true;
+    var nav = window.navigator || {};
+    return (typeof nav.maxTouchPoints === 'number' && nav.maxTouchPoints > 0);
+  }
+  function rgSyncStage(){
+    var root = document.documentElement;
+    if(root && root.classList) root.classList.add('rg-live');
+    var w = window.innerWidth || 0, h = window.innerHeight || 0;
+    var rotated = false;
+    if(w > 0 && h > 0 && rgTouchCapable() && Math.min(w, h) <= 1100){
+      if(h > w + 12) rgRotState = true;
+      else if(w > h + 12) rgRotState = false;
+      if(rgRotState === null) rgRotState = (h >= w);
+      rotated = rgRotState;
+    } else {
+      rgRotState = false;
+    }
+    if(root && root.classList) root.classList.toggle('rg-rot', rotated);
+    if(document.body && document.body.classList) document.body.classList.toggle('rg-rot', rotated);
+    return rotated;
+  }
+  function rgRotated(){ return rgSyncStage(); }
+  rgSyncStage();
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rgSyncStage);
+  window.addEventListener('resize', rgSyncStage);
+  window.addEventListener('orientationchange', function(){
+    rgSyncStage();
+    setTimeout(rgSyncStage, 60);
+    setTimeout(rgSyncStage, 250);
+    setTimeout(rgSyncStage, 600);
+  });
+
+  /* --- Adopción al escenario: build.py abre #rg-stage
+         justo tras <body> y mete dentro TODO el contenido
+         de la página. Si algún código añade un elemento
+         directamente a <body> con la página ya viva, este
+         vigilante lo muda dentro del escenario, para que
+         herede el giro y el reparto como todo lo demás.
+         El propio escenario y las etiquetas de
+         estilo/script/enlace se quedan fuera. --- */
+  var rgStage = null, rgAdopting = false;
+  function rgAdopt(){
+    if(rgAdopting || !rgStage || !document.body) return;
+    var kids = document.body.children;
+    if(!kids || !kids.length) return;
+    rgAdopting = true;
+    for(var i = 0; i < kids.length; i++){
+      var el = kids[i];
+      if(!el || el === rgStage) continue;
+      var tag = el.tagName || '';
+      if(tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK') continue;
+      rgStage.appendChild(el);
+      i--;
+    }
+    rgAdopting = false;
+  }
+  function rgWatchStage(){
+    rgStage = document.getElementById('rg-stage');
+    if(!rgStage || !window.MutationObserver || !document.body) return;
+    new MutationObserver(rgAdopt).observe(document.body, { childList: true });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rgWatchStage);
+  else rgWatchStage();
+
+  /* --- Gestor del reparto 1/3: vigila los dos paneles de
+         chat (la clase que los abre). Cada chat «sostiene»
+         el reparto mientras está abierto; el cuerpo lleva
+         .rg-split mientras haya algún sostén, y al soltarse
+         todos la página —y el vídeo, si está en pantalla—
+         recupera el ancho completo sin recargar. --- */
+  var rgHolders = {};
+  function rgSplitSync(){
+    var any = false;
+    for(var k in rgHolders){ if(rgHolders[k]){ any = true; break; } }
+    if(document.body) document.body.classList.toggle('rg-split', any);
+    return any;
+  }
+  function rgHold(name){ rgHolders[name] = true; return rgSplitSync(); }
+  function rgRelease(name){ rgHolders[name] = false; return rgSplitSync(); }
+  function rgWatch(){
+    if(!window.MutationObserver) return;
+    var alb = document.getElementById('alb-panel');
+    if(alb){
+      new MutationObserver(function(){
+        if(alb.classList.contains('alb-open')) rgHold('albert'); else rgRelease('albert');
+      }).observe(alb, { attributes: true, attributeFilter: ['class'] });
+      if(alb.classList.contains('alb-open')) rgHold('albert');
+    }
+    var rgc = document.getElementById('rg-chat');
+    if(rgc){
+      new MutationObserver(function(){
+        if(rgc.classList.contains('rgc-hidden')) rgRelease('support'); else rgHold('support');
+      }).observe(rgc, { attributes: true, attributeFilter: ['class'] });
+      if(!rgc.classList.contains('rgc-hidden')) rgHold('support');
+    }
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rgWatch);
+  else rgWatch();
+
+  /* Para las pruebas de la previa y para quien integre. */
+  window.RagerSplit = { hold: rgHold, release: rgRelease, sync: rgSplitSync,
+    active: function(){ return !!(document.body && document.body.classList.contains('rg-split')); },
+    holders: function(){ return rgHolders; } };
+  window.RagerOrient = { rotated: rgRotated, forced: rgRotated, mq: RG_ROT_MQ, tryLock: rgTryLock };
+})();
+</script>
+<!-- ===== RAGER · EXTRAS DE LA PREVIA (horizontal forzado por giro + reparto de chat 1/3) · fin ===== -->
 
 </body>
 </html>

@@ -6405,13 +6405,16 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
    capa desaparece del todo para esa reproducción; al tocar
    «Evento Incorrecto» se salta al otro canal probable del
    mismo evento. La capa la crea el script dentro de la caja
-   del vídeo, así que sigue su mismo ciclo: aparece y
-   desaparece con la botonera del reproductor (su clase .show
-   se copia de la barra) y en horizontal/TV viaja con la caja
-   girada, como los demás controles. Va abajo, sobre la barra,
-   sin tapar los controles centrales, y SOLO existe cuando fue
-   Albert quien puso el evento: si el cliente llega al canal
-   por su cuenta, la capa ni se arma. */
+   del vídeo y queda SIEMPRE VISIBLE mientras la sesión de
+   evento esté viva (corrección de Sergio, 2026-11-28: «que
+   los botones no desaparezcan»): NO aparece y desaparece
+   con la botonera del reproductor — la botonera se esconde
+   sola y la capa no —; solo desaparece al confirmar con
+   «Evento Correcto» o al desarmarse la sesión. Va abajo,
+   sobre la barra, sin tapar los controles centrales, y
+   SOLO existe cuando fue Albert quien puso el evento: si
+   el cliente llega al canal por su cuenta, la capa ni se
+   arma. */
 #alb-evbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:94vw;opacity:0;pointer-events:none;transition:opacity .3s ease;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 #alb-evbar.show{opacity:1;pointer-events:auto}
 #alb-evbar-label{background:rgba(5,5,7,.85);color:#f8f8fa;font-size:13.5px;line-height:1.35;text-align:center;border:1px solid #2b2b33;border-radius:999px;padding:6px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -7668,19 +7671,24 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
   /* --- la capa de botones SOBRE EL VÍDEO ---
      Dos botones, y solo dos: «Evento Correcto» (verde) y
      «Evento Incorrecto» (rojo). La capa se crea dentro de la
-     caja del vídeo y sigue el ciclo de la botonera del
-     reproductor: su clase .show se copia de la barra
-     (MutationObserver), así que aparece al entrar y al
-     tocar/mover, y se esconde sola a los 3 s como los demás
-     controles, sin tapar los centrales (va abajo, sobre la
-     barra). Y solo existe para el evento que puso Albert: se
-     desarma si el nombre en pantalla deja de ser el de la
-     señal armada o si se sale de la vista del reproductor
-     — si el cliente encuentra el canal solo, no hay botones.
-     Al confirmar («Evento Correcto») la sesión se cierra:
-     la capa desaparece del todo para ESA reproducción y no
-     reaparece ni con toques ni con la botonera; si Albert
-     envía después a otro evento, la capa nace nueva con él. */
+     caja del vídeo y queda SIEMPRE VISIBLE mientras la
+     sesión de evento de Albert esté viva (corrección de
+     Sergio, 2026-11-28: «quiero que los botones correcto e
+     incorrecto en la web no desaparezcan»): NO sigue el
+     ciclo de mostrar/ocultar de la botonera del reproductor
+     ni ningún temporizador — la botonera se esconde sola a
+     los 3 s y la capa NO, se queda fija abajo, sin tapar los
+     controles centrales. Y solo existe para el evento que
+     puso Albert: se desarma si el nombre en pantalla deja
+     de ser el de la señal armada o si se sale de la vista
+     del reproductor — si el cliente encuentra el canal
+     solo, no hay botones. Al confirmar («Evento Correcto»)
+     la sesión se cierra: ahí sí, la capa desaparece del
+     todo para ESA reproducción y no reaparece ni con toques
+     ni con la botonera; si Albert envía después a otro
+     evento, la capa nace nueva con él. Al pulsar «Evento
+     Incorrecto» la capa sigue ahí, acompañando a la nueva
+     señal, las veces que haga falta. */
   var evBar = null, evBarLabel = null, evYesBtn = null, evNoBtn = null;
   function albRenderEvBar(){
     if(!evBar) return;
@@ -7700,9 +7708,10 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       albClearNow();
       return;
     }
-    var vb = document.getElementById('vodbar');
-    var shown = !!(vb && vb.classList.contains('show'));
-    if(!shown){ evBar.classList.remove('show'); return; }
+    /* Sesión viva = capa visible, SIEMPRE: la visibilidad ya
+       no depende de la botonera (#vodbar) ni de su ciclo de
+       auto-ocultado. La capa solo se apaga al desarmarse la
+       sesión (confirmar, zapear por su cuenta o salir). */
     evBar.classList.add('show');
   }
   (function buildEvBar(){
@@ -7738,8 +7747,10 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     evYesBtn.addEventListener('click', function(){ albConfirm(); });
     evNoBtn.addEventListener('click', function(){ albSkip(); });
     if(window.MutationObserver){
-      var vb = document.getElementById('vodbar');
-      if(vb) new MutationObserver(albSyncEvBar).observe(vb, { attributes: true, attributeFilter: ['class'] });
+      /* Ya NO se observa #vodbar: la capa no sigue el ciclo
+         de la botonera. Solo se vigila el nombre en pantalla
+         (desarme si suena otra cosa) y la vista del
+         reproductor (desarme al salir). */
       var pn = document.getElementById('player-name');
       if(pn) new MutationObserver(albSyncEvBar).observe(pn, { childList: true, characterData: true, subtree: true });
       var vp = document.getElementById('view-player');

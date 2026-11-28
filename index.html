@@ -2137,12 +2137,26 @@
      Real Madrid: el Atlético no cuenta, y la WWE no cuenta
      como pelea. La misma regla vive en el puente y en la app.
      Los portadores de la UEFA («EVENTOS DISNEY+», «EVENTOS
-     FOX-ONE») cuentan como Champions también por el nombre. */
+     FOX-ONE») cuentan como Champions también por el nombre.
+     PELDAÑO SUPERIOR (orden de Sergio, 2026-11-28): si hoy hay
+     partido del Real Madrid o del FC Barcelona, va PRIMERO
+     siempre, en cualquier competición, por encima de toda la
+     escalera: su prioridad es 1000 + el peldaño de siempre
+     (entre varios partidos de Madrid/Barça desempatan la
+     escalera y la estabilidad). La detección es la de Albert
+     (evIsMB): el Atlético no cuenta como Madrid y el
+     Barcelona SC no cuenta como Barça, ni en la variante que
+     lo nombra sin el «SC» si otro canal del día trae el mismo
+     partido como Barcelona SC. */
   var EV_RE_CHAMPIONS = /CHAMPIONS|CAMPEONES|EVENTOS DISNEY|EVENTOS FOX ONE|\bUCL\b/;
   var EV_RE_MADRID = /\bREAL MADRID\b/;
   var EV_RE_MADRID_GEN = /\bMADRID\b/;
   var EV_RE_ATLETI = /ATLETICO/;
   var EV_RE_BARCA = /BARCELONA|\bBARCA\b/;
+  var EV_RE_BARCA_SC = /\bBARCELONA SC\b/;
+  var EV_VS_RE = /\s+VS\.?\s+/i;
+  var EV_C_PREFIX_RE = /^(NHL|NBA|MLS SOCCER|MLS|UFC|NFL|TENIS)\s*\d*\s*:\s*(.+?)\s*\(/i;
+  var EV_TIME_PREFIX_RE = /^\d{1,2}:\d{2}\s*(AM|PM)?\s+/i;
   var EV_RE_LALIGA = /LALIGA|LA LIGA|LIGA ESPANOLA/;
   var EV_RE_PREMIER = /PREMIER LEAGUE|LIGA INGLESA|\bEPL\b/;
   var EV_RE_PELEA = /\bUFC\b|\bBOXEO\b|\bBOX\b|\bMMA\b|BKFC/;
@@ -2174,9 +2188,70 @@
     if(EV_RE_PELEA.test(nk)) return 60;
     return 0;
   }
-  function eventPriorityOf(ch){
+  // Los dos lados de un duelo, normalizados, según el formato
+  // del nombre (el mismo parseo de Albert): el segmento del
+  // «VS» en los formatos con «|», el texto antes del paréntesis
+  // en el formato C, o la pieza única sin la hora de delante.
+  function evSides(name){
+    var raw = String(name || "").trim();
+    if(!raw) return null;
+    var text = null, m = EV_C_PREFIX_RE.exec(raw), i, parts;
+    if(m){ text = m[2]; }
+    else {
+      parts = raw.split("|").map(function(s){ return s.trim(); });
+      for(i = 0; i < parts.length; i++){ if(EV_VS_RE.test(parts[i])){ text = parts[i]; break; } }
+      if(text === null) text = parts[0].replace(EV_TIME_PREFIX_RE, "");
+    }
+    var vm = EV_VS_RE.exec(text);
+    if(!vm) return null;
+    return [evKey(text.slice(0, vm.index)), evKey(text.slice(vm.index + vm[0].length))];
+  }
+  function evCore(side){
+    var t = String(side || "").split(" ").filter(Boolean);
+    return t.length ? t[t.length - 1] : "";
+  }
+  function evIsSCSide(side){ return side === "BARCELONA SC" || / BARCELONA SC$/.test(side); }
+  // Rivales del Barcelona SC según TODOS los nombres del día:
+  // si un partido del club ecuatoriano se nombra en otro canal
+  // sin el «SC», esa variante tampoco es el Barça (Albert
+  // funde esas variantes en un solo evento).
+  function evSCRivals(names){
+    var out = {};
+    (names || []).forEach(function(n){
+      var sd = evSides(n);
+      if(!sd) return;
+      for(var i = 0; i < 2; i++){
+        if(evIsSCSide(sd[i])){ var r = evCore(sd[1 - i]); if(r) out[r] = 1; }
+      }
+    });
+    return out;
+  }
+  // ¿Es este canal un partido del Real Madrid o del FC
+  // Barcelona? Con las reglas de Albert: el Atlético no
+  // cuenta como Madrid y el Barcelona SC no cuenta como
+  // Barça (ni en su variante sin «SC» contra un rival que
+  // otro canal del día atribuye al SC).
+  function evIsMB(name, scRivals){
+    var nk = evKey(name);
+    var madrid = EV_RE_MADRID.test(nk) ||
+      (EV_RE_MADRID_GEN.test(nk) && !EV_RE_ATLETI.test(nk));
+    if(madrid) return true;
+    if(!EV_RE_BARCA.test(nk) || EV_RE_BARCA_SC.test(nk)) return false;
+    var sd = evSides(name);
+    if(sd){
+      for(var i = 0; i < 2; i++){
+        if(EV_RE_BARCA.test(sd[i]) && !evIsSCSide(sd[i]) && scRivals && scRivals[evCore(sd[1 - i])]) return false;
+      }
+    }
+    return true;
+  }
+  function eventPriorityOf(ch, scRivals){
     var cn = (S.live && S.live.catName) ? (S.live.catName[String(ch.categoryId)] || "") : "";
-    return eventPriority(ch.name, cn);
+    var p = eventPriority(ch.name, cn);
+    // Peldaño superior (2026-11-28): el partido del Madrid o
+    // del Barça va primero siempre.
+    if(evIsMB(ch.name, scRivals)) p += 1000;
+    return p;
   }
   // Orden por prioridad descendente; DENTRO de cada nivel de
   // la escalera mandan los canales más estables (pedido de
@@ -2184,7 +2259,8 @@
   // estabilidad desempata), y el empate final conserva el
   // orden que ya traía la lista (índice explícito).
   function byEventPriority(list){
-    return list.map(function(ch, i){ return { ch: ch, i: i, p: eventPriorityOf(ch) }; })
+    var scRivals = evSCRivals(list.map(function(ch){ return ch.name; }));
+    return list.map(function(ch, i){ return { ch: ch, i: i, p: eventPriorityOf(ch, scRivals) }; })
       .sort(function(a, b){ return (b.p - a.p) || (stabScore(b.ch) - stabScore(a.ch)) || (a.i - b.i); })
       .map(function(x){ return x.ch; });
   }

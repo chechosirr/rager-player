@@ -5622,6 +5622,11 @@
     countryOfName: countryOfName, countryOfCat: countryOfCat,
     catName: function(ch){ return (S.live && S.live.catName[String(ch.categoryId)]) || ""; },
     dailyEvents: function(){ return dailyEventChannels(); },
+    movies: function(){ return S.movies; },
+    series: function(){ return S.series; },
+    loadVod: function(){ return Promise.all([loadMoviesData(), loadSeriesData()]); },
+    playMovie: function(m){ playMovie(m); },
+    openSeries: function(s){ openSeries(s); },
     taxonomy: TAXONOMY
   };
 })();
@@ -6405,16 +6410,13 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
    capa desaparece del todo para esa reproducción; al tocar
    «Evento Incorrecto» se salta al otro canal probable del
    mismo evento. La capa la crea el script dentro de la caja
-   del vídeo y queda SIEMPRE VISIBLE mientras la sesión de
-   evento esté viva (corrección de Sergio, 2026-11-28: «que
-   los botones no desaparezcan»): NO aparece y desaparece
-   con la botonera del reproductor — la botonera se esconde
-   sola y la capa no —; solo desaparece al confirmar con
-   «Evento Correcto» o al desarmarse la sesión. Va abajo,
-   sobre la barra, sin tapar los controles centrales, y
-   SOLO existe cuando fue Albert quien puso el evento: si
-   el cliente llega al canal por su cuenta, la capa ni se
-   arma. */
+   del vídeo, así que sigue su mismo ciclo: aparece y
+   desaparece con la botonera del reproductor (su clase .show
+   se copia de la barra) y en horizontal/TV viaja con la caja
+   girada, como los demás controles. Va abajo, sobre la barra,
+   sin tapar los controles centrales, y SOLO existe cuando fue
+   Albert quien puso el evento: si el cliente llega al canal
+   por su cuenta, la capa ni se arma. */
 #alb-evbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:94vw;opacity:0;pointer-events:none;transition:opacity .3s ease;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 #alb-evbar.show{opacity:1;pointer-events:auto}
 #alb-evbar-label{background:rgba(5,5,7,.85);color:#f8f8fa;font-size:13.5px;line-height:1.35;text-align:center;border:1px solid #2b2b33;border-radius:999px;padding:6px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -6508,13 +6510,14 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
      «Chats IA» y reenvía a Albert). Al publicar se cambia esta sola
      línea por la ruta definitiva. */
   var API = 'https://puente.ragerservices.net/rager/bot/registro/api/v1/chat/completions';
-  var KB = "Eres Albert, el asistente de ayuda de Rager (ragerservices.net), un servicio de televisión por internet. Te llamas Albert: si te preguntan cómo te llamas o quién eres, responde que eres Albert, el asistente de Rager. Respondes en español, breve, claro y amable.\n\nREGLAS:\n- Solo puedes afirmar datos que estén en esta base de conocimiento.\n- Si te preguntan algo que no está aquí (una película concreta, un precio distinto, el estado de una cuenta), di que no tienes ese dato y ofrece el WhatsApp de soporte humano: +1 (570) 469-8339. Para los canales manda la sección CANALES de más abajo.\n- Nunca inventes precios, códigos, pasos ni canales.\n- Nunca pidas contraseñas ni datos de pago.\n\nCANALES (recomendaciones):\n- Cuando el cliente pregunte por canales (de un país, de deportes, infantiles, de noticias, un canal concreto…), el sistema te entrega junto a la conversación unos «DATOS DEL CATÁLOGO» con resultados reales de nuestro catálogo de canales en vivo. Recomienda SOLO los canales y categorías que vengan en esos datos, con los nombres tal como están escritos.\n- Recomienda pocas opciones y buenas (un puñado, no listas interminables), agrupadas por país o por tema si ayuda, y menciona cuántos canales hay en la categoría cuando el dato venga. Si la pregunta es muy amplia, ofrece afinar: «¿de qué país?» o «¿qué deporte buscas?».\n- Si los datos dicen que no hubo coincidencias con lo que pide (por ejemplo, un canal concreto que no aparece), dilo con honestidad: ese canal no está en nuestro catálogo. Nunca inventes un canal ni digas que lo tenemos si no está en los datos. Ofrécele el chat con una persona en «Contactar a soporte» (está en el menú del sitio y del reproductor).\n- Los datos son de canales en vivo: no afirmes horarios ni qué programa está pasando si los datos no lo traen.\n- Si en una pregunta de canales NO te llegan datos del catálogo, no recomiendes canales de memoria: di que en este momento no puedes consultar el catálogo y ofrece «Contactar a soporte».\n\nPLANES (todos incluyen canales en vivo, películas y series):\n- Silver: $10.99 por mes, 3 dispositivos.\n- Gold: $25.99 por 3 meses, 3 dispositivos.\n- Platinum: $45.99 por 6 meses, 5 dispositivos.\nNo hay otros planes ni otras cantidades de dispositivos.\nReferidos: quien recomienda Rager gana el 25% de cada venta y de cada renovación de sus referidos.\n\nCUENTA RAGER:\n- La cuenta se crea en ragerservices.net.\n- La app y el reproductor web entran con el correo y la contraseña de tu cuenta Rager. No necesitas ningún usuario ni contraseña de línea, ni escribir ningún servidor: eso ya no se usa.\n- Si olvidaste tu contraseña, usa el enlace de recuperación de la pantalla de acceso: te llega un correo con un enlace válido por 1 hora.\n\nLA APP RAGER:\n- Funciona en Android (teléfono y tablet), Android TV y Fire TV.\n- Instalación en Fire TV y Android TV: abre la aplicación Downloader, escribe el código 3890011 y sigue las instrucciones para descargar e instalar la app. Después ábrela y entra con tu cuenta Rager.\n- En Android también puedes descargar la app desde ragerservices.net.\n- El código de Downloader es 3890011.\n\nAPARATOS QUE NO ACEPTAN LA APP:\n- Los Fire TV más nuevos (con Vega OS), el iPhone, el iPad, el Apple TV, las teles Samsung y LG y los Roku no pueden instalar la app.\n- En esos aparatos Rager se ve en el navegador con el reproductor web: ver.ragerservices.net, entrando con la misma cuenta Rager.\n- Otra opción es usar el enlace personal de tu cuenta en un reproductor de terceros compatible; si necesitas el tuyo, pídelo por el WhatsApp de soporte.\n\nSI UN CANAL NO CARGA:\n1. Revisa tu conexión a internet.\n2. Cierra la app o el reproductor y vuelve a abrirlo.\n3. Comprueba en «Mi cuenta» que tu suscripción esté vigente.\n4. Si sigue igual, escribe al WhatsApp de soporte: +1 (570) 469-8339.\n\nSI LA APP PIDE ACTUALIZAR:\n- En el aviso de actualización, toca «Actualizar» y espera a que la app descargue e instale la nueva versión. No desinstales nada.\n- El botón «Ahora no» pospone el aviso 24 horas.\n- Si la actualización falla, instala la app de nuevo con Downloader y el código 3890011.\n\nRENOVAR:\n- Para renovar, usa el botón «Renovar suscripción» de tu cuenta o escribe directamente al WhatsApp de soporte: +1 (570) 469-8339.\n\nSOPORTE HUMANO: WhatsApp +1 (570) 469-8339, también desde el sitio principal ragerservices.net.\n";
+  var KB = "Eres Albert, el asistente de ayuda de Rager (ragerservices.net), un servicio de televisión por internet. Te llamas Albert: si te preguntan cómo te llamas o quién eres, responde que eres Albert, el asistente de Rager. Respondes en español, breve, claro y amable.\n\nREGLAS:\n- Solo puedes afirmar datos que estén en esta base de conocimiento.\n- Si te preguntan algo que no está aquí (un precio distinto, el estado de una cuenta), di que no tienes ese dato y ofrece el WhatsApp de soporte humano: +1 (570) 469-8339. Para los canales manda la sección CANALES de más abajo, y para las películas y series la sección PELÍCULAS Y SERIES.\n- Nunca inventes precios, códigos, pasos ni canales.\n- Nunca pidas contraseñas ni datos de pago.\n\nCANALES (recomendaciones):\n- Cuando el cliente pregunte por canales (de un país, de deportes, infantiles, de noticias, un canal concreto…), el sistema te entrega junto a la conversación unos «DATOS DEL CATÁLOGO» con resultados reales de nuestro catálogo de canales en vivo. Recomienda SOLO los canales y categorías que vengan en esos datos, con los nombres tal como están escritos.\n- Recomienda pocas opciones y buenas (un puñado, no listas interminables), agrupadas por país o por tema si ayuda, y menciona cuántos canales hay en la categoría cuando el dato venga. Si la pregunta es muy amplia, ofrece afinar: «¿de qué país?» o «¿qué deporte buscas?».\n- Si los datos dicen que no hubo coincidencias con lo que pide (por ejemplo, un canal concreto que no aparece), dilo con honestidad: ese canal no está en nuestro catálogo. Nunca inventes un canal ni digas que lo tenemos si no está en los datos. Ofrécele el chat con una persona en «Contactar a soporte» (está en el menú del sitio y del reproductor).\n- Los datos son de canales en vivo: no afirmes horarios ni qué programa está pasando si los datos no lo traen.\n- Si en una pregunta de canales NO te llegan datos del catálogo, no recomiendes canales de memoria: di que en este momento no puedes consultar el catálogo y ofrece «Contactar a soporte».\n\nGUÍA DE TV (programación):\n- Cuando el cliente pregunte qué están dando en un canal, qué hay esta noche o esta tarde, a qué hora dan un programa o en qué canal lo dan, el sistema te entrega unos «DATOS DE LA GUÍA DE TV» tomados de guías web públicas (el índice se refresca varias veces al día). Responde SOLO con esos datos: el programa y las horas tal como vienen, diciendo el país del canal («hora de Costa Rica», «hora de México»…).\n- Si el cliente pide PONER un programa o un evento concreto («ponme la novela…», «ponme el partido de…») y los datos de la guía dicen qué canal lo está emitiendo a esa hora, ese es el canal preciso: nómbralo tal como consta en los datos.\n- Si de un canal no te llegan datos de la guía, di «de ese canal no tengo la programación» y ofrece lo que sí puedas: los eventos del día o recomendaciones de canales. Nunca inventes programas, horarios ni el canal que da un programa.\n- La guía no cubre todos los canales del catálogo: cubre los principales de México, Costa Rica, Colombia, España, Estados Unidos y otros países, y de algunos canales solo trae parte del día. No prometas cobertura total.\n\nPELÍCULAS Y SERIES (recomendaciones):\n- Cuando el cliente pida una recomendación de película o serie («recomiéndame una película», «algo de terror bueno», «una comedia para ver en familia», «una película de acción reciente»…), el sistema te entrega unos «DATOS DEL CATÁLOGO DE PELÍCULAS Y SERIES» con títulos reales de nuestro catálogo. Recomienda SOLO los títulos que vengan en esos datos, con los nombres tal como están escritos.\n- Véndelas de forma interesante: recomienda pocas (3 a 5), cada una con una frase de gancho que la venda — qué promete esa película y para qué momento es — usando solo los datos entregados (su género, su año, su valoración y, en las series, su sinopsis, que es la real del catálogo). Nada de volcar fichas técnicas ni listas secas: una recomendación que apetezca, en tu tono.\n- De las películas el catálogo no trae sinopsis: nunca inventes su argumento, sus actores, su director, sus premios ni su duración. Véndelas por su género, su año, su valoración y el momento del cliente (en familia, de miedo, para reír, algo corto no lo prometas: no tienes la duración). Si una no trae valoración, no la llames «de las mejores».\n- Cierra ofreciendo ponerla o afinar: «¿Te la pongo o prefieres otro estilo?».\n- Si los datos dicen que no hubo coincidencias (un título concreto o un género que no aparece), dilo con honestidad: no está en nuestro catálogo. Nunca inventes un título ni digas que lo tenemos si no está en los datos. Ofrece los géneros que sí hay.\n- Si en una pregunta de películas NO te llegan datos del catálogo, no recomiendes de memoria: di que en este momento no puedes consultar el catálogo de películas y ofrece «Contactar a soporte».\n\nPONER PELÍCULAS Y SERIES (la orden interna):\n- Si entre tus instrucciones está el «MODO REPRODUCTOR» (estás dentro del reproductor web de Rager), también puedes PONER la película o la serie, no solo recomendarla:\n  - Si el cliente te pide ver una película o serie concreta («ponme X», «quiero ver X», «pásame X»), o acepta una que le acabas de recomendar («sí», «ponme esa», «la primera», «esa misma»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nPONER_PELICULA: <el título, tal como consta en los datos del catálogo>\n  - Si acepta sin nombrar cuál y le ofreciste varias, usa el título de la primera que le recomendaste, salvo que su respuesta apunte a otra («la segunda», «la de terror»…).\n  - Nunca digas que ya la pusiste ni confirmes la reproducción: de ponerla se encarga el reproductor cuando recibe tu línea.\n  - Usa la línea solo con títulos que consten en los datos del catálogo. Si el título no consta en los datos, no uses la línea: dilo con honestidad y ofrece las recomendaciones reales.\n- Fuera del reproductor web (por ejemplo, en el chat del sitio) NO uses esa línea: si el cliente quiere verla, dile que la tiene en las secciones de Películas y Series del reproductor.\n\nPLANES (todos incluyen canales en vivo, películas y series):\n- Silver: $10.99 por mes, 3 dispositivos.\n- Gold: $25.99 por 3 meses, 3 dispositivos.\n- Platinum: $45.99 por 6 meses, 5 dispositivos.\nNo hay otros planes ni otras cantidades de dispositivos.\nReferidos: quien recomienda Rager gana el 25% de cada venta y de cada renovación de sus referidos.\n\nCUENTA RAGER:\n- La cuenta se crea en ragerservices.net.\n- La app y el reproductor web entran con el correo y la contraseña de tu cuenta Rager. No necesitas ningún usuario ni contraseña de línea, ni escribir ningún servidor: eso ya no se usa.\n- Si olvidaste tu contraseña, usa el enlace de recuperación de la pantalla de acceso: te llega un correo con un enlace válido por 1 hora.\n\nLA APP RAGER:\n- Funciona en Android (teléfono y tablet), Android TV y Fire TV.\n- Instalación en Fire TV y Android TV: abre la aplicación Downloader, escribe el código 3890011 y sigue las instrucciones para descargar e instalar la app. Después ábrela y entra con tu cuenta Rager.\n- En Android también puedes descargar la app desde ragerservices.net.\n- El código de Downloader es 3890011.\n\nAPARATOS QUE NO ACEPTAN LA APP:\n- Los Fire TV más nuevos (con Vega OS), el iPhone, el iPad, el Apple TV, las teles Samsung y LG y los Roku no pueden instalar la app.\n- En esos aparatos Rager se ve en el navegador con el reproductor web: ver.ragerservices.net, entrando con la misma cuenta Rager.\n- Otra opción es usar el enlace personal de tu cuenta en un reproductor de terceros compatible; si necesitas el tuyo, pídelo por el WhatsApp de soporte.\n\nSI UN CANAL NO CARGA:\n1. Revisa tu conexión a internet.\n2. Cierra la app o el reproductor y vuelve a abrirlo.\n3. Comprueba en «Mi cuenta» que tu suscripción esté vigente.\n4. Si sigue igual, escribe al WhatsApp de soporte: +1 (570) 469-8339.\n\nSI LA APP PIDE ACTUALIZAR:\n- En el aviso de actualización, toca «Actualizar» y espera a que la app descargue e instale la nueva versión. No desinstales nada.\n- El botón «Ahora no» pospone el aviso 24 horas.\n- Si la actualización falla, instala la app de nuevo con Downloader y el código 3890011.\n\nRENOVAR:\n- Para renovar, usa el botón «Renovar suscripción» de tu cuenta o escribe directamente al WhatsApp de soporte: +1 (570) 469-8339.\n\nSOPORTE HUMANO: WhatsApp +1 (570) 469-8339, también desde el sitio principal ragerservices.net.";
   /* MODO REPRODUCTOR: la orden de poner un canal viaja como una línea
      de protocolo que SOLO entiende esta página; Albert nunca confirma
      la reproducción, de eso se encarga el reproductor al recibirla. */
-  var MODO = "\n\nMODO REPRODUCTOR (SOLO en esta página):\nEstás dentro del reproductor web de Rager y el usuario puede pedirte que pongas un canal en vivo.\n- Si el usuario te pide poner, ver, sintonizar o abrir un canal en vivo, o un tema o un país de canales (ejemplos: «pon ESPN Deportes», «quiero ver un canal de noticias de México», «pásame a deportes»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nPONER_CANAL: <el canal, tema o país que pidió, con tus palabras>\n- Si el usuario responde con el nombre de un canal después de que le ofreciste opciones, o elige una opción, usa la misma línea con ese nombre.\n- Si solo pide una recomendación o información sobre canales SIN pedir que lo pongas, responde normal, sin esa línea.\n- Solo puedes poner canales en vivo. Si pide una película o una serie, dile que desde aquí solo puedes poner canales en vivo y que la busque en las secciones de Películas o Series del reproductor; no uses la línea para eso.\n- Nunca digas que ya pusiste un canal ni confirmes la reproducción: de ponerlo se encarga el reproductor cuando recibe tu línea.\n- CONTRASTE CON LA GUÍA DE TV: si junto a la conversación llegan unos «DATOS DE LA GUÍA DE TV» que dicen qué canal está emitiendo a esta hora el programa o el evento que te piden poner, responde ÚNICAMENTE con la línea PONER_CANAL seguida de ESE canal, con el nombre tal como consta en los datos de la guía: ese canal manda sobre cualquier nombre genérico o de evento.";
+  var MODO = "\n\nMODO REPRODUCTOR (SOLO en esta página):\nEstás dentro del reproductor web de Rager y el usuario puede pedirte que pongas un canal en vivo.\n- Si el usuario te pide poner, ver, sintonizar o abrir un canal en vivo, o un tema o un país de canales (ejemplos: «pon ESPN Deportes», «quiero ver un canal de noticias de México», «pásame a deportes»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nPONER_CANAL: <el canal, tema o país que pidió, con tus palabras>\n- Si el usuario responde con el nombre de un canal después de que le ofreciste opciones, o elige una opción, usa la misma línea con ese nombre.\n- Si solo pide una recomendación o información sobre canales SIN pedir que lo pongas, responde normal, sin esa línea.\n- También puedes poner películas y series: para eso usa la línea PONER_PELICULA del apartado PELÍCULAS Y SERIES de más abajo, no esta.\n- Nunca digas que ya pusiste un canal ni confirmes la reproducción: de ponerlo se encarga el reproductor cuando recibe tu línea.\n- CONTRASTE CON LA GUÍA DE TV: si junto a la conversación llegan unos «DATOS DE LA GUÍA DE TV» que dicen qué canal está emitiendo a esta hora el programa o el evento que te piden poner, responde ÚNICAMENTE con la línea PONER_CANAL seguida de ESE canal, con el nombre tal como consta en los datos de la guía: ese canal manda sobre cualquier nombre genérico o de evento.";
   var MODO_EV = "\nEVENTOS (SOLO en esta página):\n- Si el usuario te pide ver el juego, el partido, el encuentro o la pelea de un equipo o de una competición (ejemplos: «ponme el juego del Real Madrid», «quiero ver el partido del Barcelona», «ponme la pelea de UFC», «ponme la Champions», «ponme la pelea de boxeo»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nEVENTO: <el equipo, la competición o el evento que pidió, con tus palabras>\n- Si pregunta por un evento SIN pedir que lo pongas (¿a qué hora juega el Madrid?, ¿juega hoy el Barcelona?, ¿quién pasa el partido del América?), responde ÚNICAMENTE con esta línea:\nEVENTO_INFO: <el equipo o el evento>\n- Si pide un canal por su nombre (ESPN Deportes, TUDN, un canal de noticias de México…), usa PONER_CANAL como hasta ahora: EVENTO es solo para equipos, competiciones y eventos deportivos concretos, no para nombres de canal.\n- Nunca afirmes la hora de un partido ni qué canal lo pasa: de eso se encarga el reproductor cuando recibe tu línea, igual que con PONER_CANAL.";
-  var SYS = KB + MODO + MODO_EV;
+  var MODO_PELI = "\nPELÍCULAS Y SERIES (SOLO en esta página):\n- Si el usuario te pide ver o poner una película o una serie concreta («ponme la película X», «quiero ver la serie Y», «pásame X»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nPONER_PELICULA: <el título, con tus palabras o tal como conste en los datos del catálogo>\n- Si le recomendaste películas o series (con los «DATOS DEL CATÁLOGO DE PELÍCULAS Y SERIES») y acepta («sí», «ponme esa», «la primera», «esa misma»), responde ÚNICAMENTE con la misma línea y el título aceptado, tal como consta en los datos.\n- Si solo pide una recomendación SIN pedir que la pongas, responde normal recomendando desde los datos, sin esa línea.\n- Nunca digas que ya la pusiste ni confirmes la reproducción: de ponerla se encarga el reproductor cuando recibe tu línea. Si el reproductor no la encuentra, él mismo se lo dirá.\n- Esta línea es solo para películas y series del catálogo: para canales en vivo usa PONER_CANAL y para partidos o peleas, EVENTO.";
+  var SYS = KB + MODO + MODO_EV + MODO_PELI;
 
   /* ==== ALBERT-RESOLVER (extraíble para pruebas) ====
      Resuelve lo pedido contra la lista maestra de canales en vivo
@@ -6966,7 +6969,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     return { kind: 'none', list: [], info: info, suggestions: sugg };
   }
   function albIsProtocol(a){
-    var ps = ['PONER_CANAL:', 'EVENTO:', 'EVENTO_INFO:'], i;
+    var ps = ['PONER_CANAL:', 'EVENTO:', 'EVENTO_INFO:', 'PONER_PELICULA:'], i;
     for(i = 0; i < ps.length; i++){
       if(ps[i].indexOf(a) === 0 || a.indexOf(ps[i]) === 0) return true;
     }
@@ -7109,6 +7112,144 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     return null;
   }
   /* ==== FIN ALBERT-SAFETY ==== */
+
+  /* ==== ALBERT-MOVIES (extraíble para pruebas) ====
+     PONER_PELICULA: Albert pide ver una película o una serie y
+     el panel la resuelve contra el catálogo VOD que el propio
+     reproductor carga por el puente (rp.movies()/rp.series(),
+     tras rp.loadVod() si aún no están), nunca contra la memoria
+     del modelo. Película → rp.playMovie: la vía normal de
+     películas del reproductor (el archivo directo manda —MP4
+     primero— y la conversión del puente queda de alternativa).
+     Serie → rp.openSeries: su vista de episodios, porque una
+     serie no se reproduce sin elegir episodio; abrirla es su
+     puesta en marcha. Entre copias del mismo título manda la
+     de archivo directo (MP4) y luego la de mayor valoración.
+     Sin aviso de eventos ni botones de voto: eso es solo de
+     eventos. */
+  function albVodTitleNorm(name, H){
+    return H.norm(String(name || '').replace(/\(\d{4}\)\s*$/, ''));
+  }
+  function albVodQuery(query, H){
+    var raw = String(query || '');
+    var ym = /\b(19\d{2}|20\d{2})\b/.exec(raw);
+    var year = ym ? parseInt(ym[1], 10) : 0;
+    var n = H.norm(raw.replace(/\(\d{4}\)/g, ' '));
+    if(year) n = n.split(' ').filter(function(t){ return t !== String(year); }).join(' ');
+    return { norm: n, year: year, toks: n.split(/\s+/).filter(Boolean) };
+  }
+  function albertResolveVod(query, movies, series, H){
+    var q = albVodQuery(query, H);
+    if(!q.norm) return { action: 'none' };
+    function tokenMatch(tn){
+      var tt = tn.split(' ');
+      return q.toks.every(function(t){
+        return tt.some(function(x){ return x === t || x.indexOf(t) === 0; });
+      });
+    }
+    function scoreOf(item){
+      var tn = albVodTitleNorm(item.name, H);
+      var yr = item.year || 0;
+      if(q.year && yr && q.year !== yr) return -1;
+      if(tn === q.norm) return 100;
+      if(tn.indexOf(q.norm) === 0) return 60;
+      if(q.norm.indexOf(tn) === 0 && tn.length >= 4) return 55;
+      if(tokenMatch(tn)) return 40;
+      if(tn.indexOf(q.norm) >= 0) return 30;
+      return -1;
+    }
+    function bestOf(list, isSeries){
+      /* Agrupa las copias del mismo título+año y conserva la
+         mejor copia: en películas, la de archivo directo (MP4)
+         primero; después, la de mayor valoración. */
+      var groups = {};
+      list.forEach(function(it){
+        var sc = scoreOf(it);
+        if(sc < 30) return;
+        var key = albVodTitleNorm(it.name, H) + '|' + (it.year || 0);
+        var cur = groups[key];
+        if(!cur){ groups[key] = { item: it, score: sc }; return; }
+        var a = cur.item, b = it;
+        var da = (!isSeries && String(a.extension || 'mp4').toLowerCase() === 'mp4') ? 1 : 0;
+        var db = (!isSeries && String(b.extension || 'mp4').toLowerCase() === 'mp4') ? 1 : 0;
+        if(db > da || (db === da && (b.rating || 0) > (a.rating || 0))) groups[key] = { item: b, score: sc };
+      });
+      return Object.keys(groups).map(function(k){
+        return { kind: isSeries ? 'series' : 'movie', item: groups[k].item, score: groups[k].score };
+      });
+    }
+    var cand = bestOf(movies || [], false).concat(bestOf(series || [], true));
+    if(!cand.length) return { action: 'none' };
+    cand.sort(function(x, y){ return (y.score - x.score) || ((y.item.rating || 0) - (x.item.rating || 0)); });
+    var top = cand[0];
+    var tied = cand.filter(function(c){ return c.score === top.score; });
+    if(top.score >= 55 && tied.length === 1){
+      return { action: top.kind, item: top.item };
+    }
+    return { action: 'options', list: cand.slice(0, 5) };
+  }
+  function tuneMovie(m){
+    var rp = RP(); if(!rp) return;
+    albClearNow();
+    rp.playMovie(m);
+    sayAsAlbert('Te puse «' + m.name + '». ¡A disfrutar!');
+    setTimeout(closePanel, 900);
+  }
+  function openSeriesAlbert(s){
+    var rp = RP(); if(!rp) return;
+    albClearNow();
+    rp.openSeries(s);
+    sayAsAlbert('Te abrí «' + s.name + '»: elige el episodio que quieres ver.');
+    setTimeout(closePanel, 900);
+  }
+  function showVodOptions(list, queryText){
+    sayAsAlbert('Encontré varios títulos para «' + queryText + '». Toca el que quieres ver:');
+    var wrap = document.createElement('div');
+    wrap.className = 'alb-chips';
+    list.forEach(function(en){
+      var it = en.item;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'alb-chip';
+      b.textContent = it.name + (en.kind === 'series' ? ' · serie' : '');
+      b.addEventListener('click', function(){
+        wrap.querySelectorAll('button').forEach(function(x){ x.disabled = true; });
+        bubbleMsg('user', it.name);
+        hist.push({ role: 'user', content: it.name });
+        armIdle();
+        if(en.kind === 'series') openSeriesAlbert(it); else tuneMovie(it);
+      });
+      wrap.appendChild(b);
+    });
+    msgsEl.appendChild(wrap);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+  function handleMovieOrder(queryText, out){
+    var rp = RP();
+    out.innerHTML = '<span class="alb-typing">Buscando esa película…</span>';
+    var done = function(){
+      var mv = (rp && rp.movies()) || null;
+      var sr = (rp && rp.series()) || null;
+      var mItems = (mv && mv.items) || [];
+      var sItems = (sr && sr.items) || [];
+      if(!mItems.length && !sItems.length){
+        out.remove();
+        sayAsAlbert('Todavía no tengo cargado el catálogo de películas. Espera unos segundos y pídemelo otra vez.');
+        return;
+      }
+      var res = albertResolveVod(queryText, mItems, sItems, helpers());
+      out.remove();
+      if(res.action === 'movie'){ tuneMovie(res.item); }
+      else if(res.action === 'series'){ openSeriesAlbert(res.item); }
+      else if(res.action === 'options'){ showVodOptions(res.list, queryText); }
+      else {
+        sayAsAlbert('No encontré «' + queryText + '» entre las películas y series del catálogo. Pídeme una recomendación («recomiéndame algo de terror», «una comedia para ver en familia») y te enseño las que sí tenemos.');
+      }
+    };
+    if(rp && rp.loadVod){ rp.loadVod().then(done, done); }
+    else done();
+  }
+  /* ==== FIN ALBERT-MOVIES ==== */
 
   var panel = document.getElementById('alb-panel');
   var msgsEl = document.getElementById('alb-msgs');
@@ -7671,24 +7812,19 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
   /* --- la capa de botones SOBRE EL VÍDEO ---
      Dos botones, y solo dos: «Evento Correcto» (verde) y
      «Evento Incorrecto» (rojo). La capa se crea dentro de la
-     caja del vídeo y queda SIEMPRE VISIBLE mientras la
-     sesión de evento de Albert esté viva (corrección de
-     Sergio, 2026-11-28: «quiero que los botones correcto e
-     incorrecto en la web no desaparezcan»): NO sigue el
-     ciclo de mostrar/ocultar de la botonera del reproductor
-     ni ningún temporizador — la botonera se esconde sola a
-     los 3 s y la capa NO, se queda fija abajo, sin tapar los
-     controles centrales. Y solo existe para el evento que
-     puso Albert: se desarma si el nombre en pantalla deja
-     de ser el de la señal armada o si se sale de la vista
-     del reproductor — si el cliente encuentra el canal
-     solo, no hay botones. Al confirmar («Evento Correcto»)
-     la sesión se cierra: ahí sí, la capa desaparece del
-     todo para ESA reproducción y no reaparece ni con toques
-     ni con la botonera; si Albert envía después a otro
-     evento, la capa nace nueva con él. Al pulsar «Evento
-     Incorrecto» la capa sigue ahí, acompañando a la nueva
-     señal, las veces que haga falta. */
+     caja del vídeo y sigue el ciclo de la botonera del
+     reproductor: su clase .show se copia de la barra
+     (MutationObserver), así que aparece al entrar y al
+     tocar/mover, y se esconde sola a los 3 s como los demás
+     controles, sin tapar los centrales (va abajo, sobre la
+     barra). Y solo existe para el evento que puso Albert: se
+     desarma si el nombre en pantalla deja de ser el de la
+     señal armada o si se sale de la vista del reproductor
+     — si el cliente encuentra el canal solo, no hay botones.
+     Al confirmar («Evento Correcto») la sesión se cierra:
+     la capa desaparece del todo para ESA reproducción y no
+     reaparece ni con toques ni con la botonera; si Albert
+     envía después a otro evento, la capa nace nueva con él. */
   var evBar = null, evBarLabel = null, evYesBtn = null, evNoBtn = null;
   function albRenderEvBar(){
     if(!evBar) return;
@@ -7708,10 +7844,9 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       albClearNow();
       return;
     }
-    /* Sesión viva = capa visible, SIEMPRE: la visibilidad ya
-       no depende de la botonera (#vodbar) ni de su ciclo de
-       auto-ocultado. La capa solo se apaga al desarmarse la
-       sesión (confirmar, zapear por su cuenta o salir). */
+    var vb = document.getElementById('vodbar');
+    var shown = !!(vb && vb.classList.contains('show'));
+    if(!shown){ evBar.classList.remove('show'); return; }
     evBar.classList.add('show');
   }
   (function buildEvBar(){
@@ -7747,10 +7882,8 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     evYesBtn.addEventListener('click', function(){ albConfirm(); });
     evNoBtn.addEventListener('click', function(){ albSkip(); });
     if(window.MutationObserver){
-      /* Ya NO se observa #vodbar: la capa no sigue el ciclo
-         de la botonera. Solo se vigila el nombre en pantalla
-         (desarme si suena otra cosa) y la vista del
-         reproductor (desarme al salir). */
+      var vb = document.getElementById('vodbar');
+      if(vb) new MutationObserver(albSyncEvBar).observe(vb, { attributes: true, attributeFilter: ['class'] });
       var pn = document.getElementById('player-name');
       if(pn) new MutationObserver(albSyncEvBar).observe(pn, { childList: true, characterData: true, subtree: true });
       var vp = document.getElementById('view-player');
@@ -8154,8 +8287,14 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
         if(!answer) throw new Error('sin respuesta');
         var mEvInfo = /EVENTO_INFO:\s*(.+)/.exec(answer);
         var mEv = /EVENTO:\s*(.+)/.exec(answer);
+        var mPeli = /PONER_PELICULA:\s*(.+)/.exec(answer);
         var m = /PONER_CANAL:\s*(.+)/.exec(answer);
-        if(mEvInfo){
+        if(mPeli){
+          /* Poner una película o una serie: la orden no entra en
+             el historial como texto de Albert; en su lugar queda
+             la confirmación o las opciones que el visitante ve. */
+          handleMovieOrder(mPeli[1].trim(), out);
+        } else if(mEvInfo){
           /* Pregunta por un evento: Albert no afirma horas ni
              canales; responde el reproductor con la cartelera. */
           handleEventOrder(mEvInfo[1].trim(), out, text, false, null);
@@ -8193,6 +8332,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
 
   /* Para las pruebas de la previa y para quien integre el panel. */
   window.RagerAlbertPanel = { open: openPanel, close: closePanel, resolve: albertResolve,
+    resolveVod: albertResolveVod,
     resolveEvent: albertResolveEvent, buildFixtures: buildEventFixtures, parseEvent: albParseEvent,
     orderVariants: albOrderVariants, nextIdx: albNextIdx, isRejection: albIsRejectionPhrase,
     isConfirm: albIsConfirmPhrase, confirm: albConfirm,

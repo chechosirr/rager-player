@@ -6447,8 +6447,16 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
    navega a otra sección o zapea, la sintonización
    pendiente se cancela. La capa que la centra no captura
    toques fuera de la ventana, para que esa navegación
-   siga siendo posible con la ventana abierta. */
-#alb-evpop{position:fixed;inset:0;z-index:2200;display:flex;align-items:center;justify-content:center;padding:18px;pointer-events:none;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+   siga siendo posible con la ventana abierta.
+   Corrección posterior de Sergio (2026-11-28, foto del
+   vivo): el anuncio «debe aparecer solo, sin nada de
+   fondo» — la capa es una PANTALLA COMPLETA OPACA, con
+   el fondo de la página (var(--bg), el negro de siempre)
+   y por encima de TODO lo de la página (z-index 3200:
+   sobre la bienvenida 3000, el chat de soporte 2000, el
+   panel 1600 y la burbuja 100): detrás no se ve NADA,
+   ni la parrilla de canales ni la burbuja asomando. */
+#alb-evpop{position:fixed;inset:0;z-index:3200;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:18px;pointer-events:none;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
 #alb-evcard{pointer-events:auto;width:min(560px,94vw);background:#0d0d12;color:#f8f8fa;border:1.5px solid #e53935;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);padding:22px 18px;text-align:center}
 #alb-evcard-title{font-size:24px;font-weight:800;margin:0 0 16px}
 .alb-evcard-row{display:flex;align-items:center;justify-content:center;gap:10px 12px;flex-wrap:wrap;font-size:19px;line-height:1.45;color:#d8d8de;margin:0}

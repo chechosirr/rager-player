@@ -8183,98 +8183,18 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
 <!-- ===== RAGER · ALBERT EN EL REPRODUCTOR (PREVIA: canales y eventos) · fin ===== -->
 
 
-<!-- ===== RAGER · EXTRAS (reparto de chat 1/3) · inicio ===== -->
-<style>
-/* ============================================================
-   REPARTO LADO A LADO DEL CHAT (orden de Sergio, 2026-11-28:
-   como en la app Android v1.2.39): al abrirse un chat —el de
-   Albert o el de soporte («Contactar a soporte» / «Mis
-   chats»)— la página se RE-MIDE y se re-dibuja en los 2/3 de
-   la izquierda y el chat es una COLUMNA VECINA de 1/3 a la
-   derecha: no es una capa montada encima, no hay velo sobre
-   el contenido y la parte izquierda sigue usable mientras
-   se chatea. Al cerrar el chat, la página recupera el ancho
-   completo. La clase .rg-split del cuerpo la pone y la quita
-   el gestor del script de abajo, que vigila los dos paneles.
-   Cómo se re-mide cada pieza:
-   - Las vistas en flujo normal (secciones) se estrechan
-     solas con el padding-right del cuerpo.
-   - #view-home es fija a pantalla completa: se le mueve el
-     borde derecho y se re-mide con todo su interior.
-   - #view-player TAMBIÉN se re-mide: con la columna abierta,
-     el vídeo se ve en los 2/3 de la izquierda; cuando la
-     columna se cierra, el vídeo vuelve solo al ancho entero.
-     El forzado a horizontal de la caja del vídeo (force-land,
-     pensado para el vertical) no se aplica con la columna
-     abierta.
-   - Los botones flotantes de la derecha (burbuja de Albert y
-     «Ayuda») se corren al borde del área útil para no quedar
-     bajo la columna.
-   NOTA ?v=102 (2026-11-28): el «horizontal forzado» por giro
-   CSS del escenario raíz que este bloque traía en la ?v=101
-   quedó RETIRADO por orden de Sergio tras probarlo («No se
-   puede en la web así. Se ve raro. Volvamos a lo normal»):
-   la web abre en la orientación natural del aparato, sin
-   girarse, sin velo y sin bloqueo. El bloqueo en horizontal
-   se mantiene SOLO en la app Android. De aquel mecanismo no
-   queda nada: ni escenario, ni su script de giro, ni
-   vigilante de adopción, ni la neutralización de force-land
-   asociada. */
-body.rg-split{padding-right:33.333vw}
-body.rg-split #view-home{right:33.333vw}
-body.rg-split #view-player{right:33.333vw}
-body.rg-split #view-player .video-box.force-land{position:absolute;left:0;top:0;width:100%;height:100%;transform:none}
-body.rg-split #alb-panel{width:33.333vw}
-body.rg-split #rg-chat{left:auto;width:33.333vw;padding:0;background:transparent;align-items:stretch;justify-content:flex-start}
-body.rg-split .rgc-box{width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none;border-left:1px solid #2b2b33}
-body.rg-split #alb-bubble{right:calc(33.333vw + 18px)}
-body.rg-split #rg-help-fab{right:calc(33.333vw + 18px)}
-</style>
-<script>
-(function(){
-  'use strict';
-  /* --- Gestor del reparto 1/3: vigila los dos paneles de
-         chat (la clase que los abre). Cada chat «sostiene»
-         el reparto mientras está abierto; el cuerpo lleva
-         .rg-split mientras haya algún sostén, y al soltarse
-         todos la página —y el vídeo, si está en pantalla—
-         recupera el ancho completo sin recargar. --- */
-  var rgHolders = {};
-  function rgSplitSync(){
-    var any = false;
-    for(var k in rgHolders){ if(rgHolders[k]){ any = true; break; } }
-    if(document.body) document.body.classList.toggle('rg-split', any);
-    return any;
-  }
-  function rgHold(name){ rgHolders[name] = true; return rgSplitSync(); }
-  function rgRelease(name){ rgHolders[name] = false; return rgSplitSync(); }
-  function rgWatch(){
-    if(!window.MutationObserver) return;
-    var alb = document.getElementById('alb-panel');
-    if(alb){
-      new MutationObserver(function(){
-        if(alb.classList.contains('alb-open')) rgHold('albert'); else rgRelease('albert');
-      }).observe(alb, { attributes: true, attributeFilter: ['class'] });
-      if(alb.classList.contains('alb-open')) rgHold('albert');
-    }
-    var rgc = document.getElementById('rg-chat');
-    if(rgc){
-      new MutationObserver(function(){
-        if(rgc.classList.contains('rgc-hidden')) rgRelease('support'); else rgHold('support');
-      }).observe(rgc, { attributes: true, attributeFilter: ['class'] });
-      if(!rgc.classList.contains('rgc-hidden')) rgHold('support');
-    }
-  }
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rgWatch);
-  else rgWatch();
-
-  /* Para las pruebas y para quien integre. */
-  window.RagerSplit = { hold: rgHold, release: rgRelease, sync: rgSplitSync,
-    active: function(){ return !!(document.body && document.body.classList.contains('rg-split')); },
-    holders: function(){ return rgHolders; } };
-})();
-</script>
-<!-- ===== RAGER · EXTRAS (reparto de chat 1/3) · fin ===== -->
+<!-- ===== RAGER · EXTRAS · (vacío desde la ?v=103) =====
+  Hasta la ?v=102 este bloque traía el reparto lado a lado
+  del chat (la página re-medida a los dos tercios y el chat
+  en columna vecina de un tercio a la derecha). Sergio lo
+  retiró el 2026-11-28: «El chat en la web debe aparecer
+  normal. No 1/3». Desde la ?v=103 los paneles de chat se
+  presentan como en la ?v=100 —el de Albert como su flotante
+  y el de soporte como se abría entonces—, montados sobre la
+  página sin reacomodarla, y este bloque queda vacío a
+  propósito (se conserva el punto de inyección por si algún
+  día hace falta). El reparto lado a lado y el bloqueo en
+  horizontal quedan SOLO en la app Android. -->
 
 </body>
 </html>

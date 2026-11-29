@@ -2124,30 +2124,35 @@
     });
     return byEventPriority(out);
   }
-  /* Prioridad DENTRO de «Eventos del día» (pedido de Sergio,
-     2026-11-24; sustituye a la del 2026-11-21): primero la
-     Champions (con el Madrid o el Barça delante); después la
-     Champions a secas; después la liga española (LaLiga);
-     después la liga inglesa (Premier League); después el
-     Madrid y el Barça en lo demás; después ESPN Deportes (que
-     sigue entrando siempre en la sección, pero ya no va de
-     primero); después las demás ligas grandes de fútbol;
-     después el resto del fútbol; después las peleas de UFC y
-     de boxeo; el resto conserva su orden. «El Madrid» es el
-     Real Madrid: el Atlético no cuenta, y la WWE no cuenta
-     como pelea. La misma regla vive en el puente y en la app.
-     Los portadores de la UEFA («EVENTOS DISNEY+», «EVENTOS
-     FOX-ONE») cuentan como Champions también por el nombre.
-     PELDAÑO SUPERIOR (orden de Sergio, 2026-11-28): si hoy hay
-     partido del Real Madrid o del FC Barcelona, va PRIMERO
-     siempre, en cualquier competición, por encima de toda la
-     escalera: su prioridad es 1000 + el peldaño de siempre
-     (entre varios partidos de Madrid/Barça desempatan la
-     escalera y la estabilidad). La detección es la de Albert
-     (evIsMB): el Atlético no cuenta como Madrid y el
-     Barcelona SC no cuenta como Barça, ni en la variante que
-     lo nombra sin el «SC» si otro canal del día trae el mismo
-     partido como Barcelona SC. */
+  /* Prioridad DENTRO de «Eventos del día».
+     ESCALERA ANTERIOR (2026-11-24, con el peldaño superior
+     Madrid/Barça del 2026-11-28): Champions con Madrid/Barça,
+     Champions, LaLiga, Premier, Madrid/Barça en lo demás,
+     ESPN Deportes, demás ligas grandes, resto del fútbol,
+     UFC/boxeo. Es la función eventPriority y hoy SOLO manda
+     dentro del bloque «resto» de la escalera nueva.
+     ESCALERA NUEVA (orden definitiva de Sergio, 2026-11-29,
+     igual en Viva y en Rager; la misma regla vive en el
+     generador del feed, en el puente y en la app):
+     1 Real Madrid · 2 FC Barcelona (por equipo, en
+     cualquier competición) · 3 Champions League (la que no
+     sea del Madrid ni del Barça) · 4 LaLiga · 5 Premier ·
+     6 Bundesliga · 7 Ligue 1 · 8 liga portuguesa ·
+     9 Eredivisie · 10 ligas latinoamericanas de primer
+     nivel · 11 UFC · 12 boxeo · 13 Miss Universo. Después
+     va todo lo demás, conservando entre sí el orden de la
+     escalera anterior. ESPN Deportes ya no tiene peldaño
+     propio (sigue entrando siempre en la sección). «El
+     Madrid» es el Real Madrid: el Atlético no cuenta; el
+     Barcelona SC no cuenta como Barça, ni en la variante
+     que lo nombra sin el «SC» si otro canal del día trae el
+     mismo partido como Barcelona SC (detección de Albert:
+     evIsMB / evIsMadrid / evIsBarca). Los portadores de la
+     UEFA («EVENTOS DISNEY+», «EVENTOS FOX-ONE») cuentan
+     como Champions también por el nombre. El orden final
+     es eventPriorityOf: peldaño*1000 + (sin peldaño, la
+     prioridad anterior); dentro de cada peldaño desempatan
+     la estabilidad y el orden de la lista. */
   var EV_RE_CHAMPIONS = /CHAMPIONS|CAMPEONES|EVENTOS DISNEY|EVENTOS FOX ONE|\bUCL\b/;
   var EV_RE_MADRID = /\bREAL MADRID\b/;
   var EV_RE_MADRID_GEN = /\bMADRID\b/;
@@ -2159,6 +2164,14 @@
   var EV_TIME_PREFIX_RE = /^\d{1,2}:\d{2}\s*(AM|PM)?\s+/i;
   var EV_RE_LALIGA = /LALIGA|LA LIGA|LIGA ESPANOLA/;
   var EV_RE_PREMIER = /PREMIER LEAGUE|LIGA INGLESA|\bEPL\b/;
+  var EV_RE_BUNDESLIGA = /BUNDESLIGA/;
+  var EV_RE_LIGUE1 = /LIGUE 1/;
+  var EV_RE_PRIMEIRA = /PRIMEIRA|LIGA PORTUGAL/;
+  var EV_RE_EREDIVISIE = /EREDIVISIE/;
+  var EV_RE_LATAM = /LIGA MX|BRASILEIRAO|BRASILEIRA|LIGA ARGENTINA|LIGA PROFESIONAL|DIMAYOR|BETPLAY|LIGAPRO|LIGA PRO|CAMPEONATO URUGUAYO|LIGA PERUANA|LIGA 1 PERU/;
+  var EV_RE_UFC = /\bUFC\b/;
+  var EV_RE_BOXEO = /\bBOXEO\b|\bBOX\b/;
+  var EV_RE_MISSU = /MISS UNIVERSO|MISS UNIVERSE/;
   var EV_RE_PELEA = /\bUFC\b|\bBOXEO\b|\bBOX\b|\bMMA\b|BKFC/;
   var EV_RE_LIGAS_GRANDES = /LALIGA|LA LIGA|PREMIER LEAGUE|BUNDESLIGA|SERIE A|LIGUE 1|LIGA MX|\bMLS\b|EREDIVISIE|LIBERTADORES|SUDAMERICANA|EUROPA LEAGUE|CONFERENCE LEAGUE|COPA DEL REY|FA CUP|DFB POKAL|MUNDIAL|ELIMINATORIAS|EUROCOPA/;
   var EV_RE_FUTBOL = /SOCCER|\bFUTBOL\b|LALIGA|LA LIGA|PREMIER LEAGUE|BUNDESLIGA|SERIE A|SERIE B|LIGUE 1|LIGA MX|DIMAYOR|\bMLS\b|MUNDIAL|LIBERTADORES|SUDAMERICANA|EREDIVISIE|COPA DEL REY|COPA DE PORTUGAL|\bCOPA\b|EUROPA LEAGUE|CONFERENCE LEAGUE|LEAGUE ONE|LEAGUE TWO|LIGA SAUDI|LIGAPRO|LIGA PRO|PRIMERA DIVISION|PRIMERA NACIONAL|FA CUP|DFB POKAL|ELIMINATORIAS|EUROCOPA/;
@@ -2245,13 +2258,51 @@
     }
     return true;
   }
+  function evIsMadrid(name){
+    var nk = evKey(name);
+    return EV_RE_MADRID.test(nk) ||
+      (EV_RE_MADRID_GEN.test(nk) && !EV_RE_ATLETI.test(nk));
+  }
+  function evIsBarca(name, scRivals){
+    var nk = evKey(name);
+    if(!EV_RE_BARCA.test(nk) || EV_RE_BARCA_SC.test(nk)) return false;
+    var sd = evSides(name);
+    if(sd){
+      for(var i = 0; i < 2; i++){
+        if(EV_RE_BARCA.test(sd[i]) && !evIsSCSide(sd[i]) && scRivals && scRivals[evCore(sd[1 - i])]) return false;
+      }
+    }
+    return true;
+  }
+  // Peldaño de la escalera nueva (2026-11-29): 13 Madrid,
+  // 12 Barça, 11 Champions, 10 LaLiga, 9 Premier, 8
+  // Bundesliga, 7 Ligue 1, 6 portuguesa, 5 Eredivisie, 4
+  // latinoamericanas, 3 UFC, 2 boxeo, 1 Miss Universo;
+  // 0 si el evento no encaja en ningún peldaño.
+  function eventStep(name, catName, scRivals){
+    var nk = evKey(name), both = nk + " " + evKey(catName);
+    if(evIsMadrid(name)) return 13;
+    if(evIsBarca(name, scRivals)) return 12;
+    if(EV_RE_CHAMPIONS.test(both)) return 11;
+    if(EV_RE_LALIGA.test(both)) return 10;
+    if(EV_RE_PREMIER.test(both)) return 9;
+    if(EV_RE_BUNDESLIGA.test(both)) return 8;
+    if(EV_RE_LIGUE1.test(both)) return 7;
+    if(EV_RE_PRIMEIRA.test(both)) return 6;
+    if(EV_RE_EREDIVISIE.test(both)) return 5;
+    if(EV_RE_LATAM.test(both)) return 4;
+    if(EV_RE_UFC.test(nk)) return 3;
+    if(EV_RE_BOXEO.test(nk)) return 2;
+    if(EV_RE_MISSU.test(both)) return 1;
+    return 0;
+  }
   function eventPriorityOf(ch, scRivals){
     var cn = (S.live && S.live.catName) ? (S.live.catName[String(ch.categoryId)] || "") : "";
-    var p = eventPriority(ch.name, cn);
-    // Peldaño superior (2026-11-28): el partido del Madrid o
-    // del Barça va primero siempre.
-    if(evIsMB(ch.name, scRivals)) p += 1000;
-    return p;
+    var step = eventStep(ch.name, cn, scRivals);
+    // Sin peldaño: manda la prioridad de la escalera
+    // anterior, para que el bloque «resto» conserve entre
+    // sí el orden relativo de siempre.
+    return step ? step * 1000 : eventPriority(ch.name, cn);
   }
   // Orden por prioridad descendente; DENTRO de cada nivel de
   // la escalera mandan los canales más estables (pedido de
@@ -2263,6 +2314,65 @@
     return list.map(function(ch, i){ return { ch: ch, i: i, p: eventPriorityOf(ch, scRivals) }; })
       .sort(function(a, b){ return (b.p - a.p) || (stabScore(b.ch) - stabScore(a.ch)) || (a.i - b.i); })
       .map(function(x){ return x.ch; });
+  }
+  /* ¿Este canal es de la fila «Eventos del día»? La misma
+     membresía de dailyEventChannels: es el alcance del
+     paquete de estabilidad de eventos (orden de Sergio,
+     2026-11-29): colchón grande y salto de variante SOLO
+     para estos canales; los demás en vivo, las películas
+     y las series quedan como están. */
+  function isEventRowChannel(ch){
+    if(!ch) return false;
+    if(evKey(ch.name).indexOf("ESPN DEPORTES") >= 0) return true;
+    if(!ch.isEvent) return false;
+    return !!(ch.dailyEvent || (S.live && S.live.probedIds && S.live.probedIds[String(ch.streamId)]));
+  }
+  /* Clave del evento de un canal: la pareja de equipos del
+     duelo (sus núcleos, ordenados), como en el generador y
+     en el puente; sin duelo, el nombre normalizado. Dos
+     canales con la misma clave son variantes del mismo
+     evento. */
+  function evGroupKeyOf(ch){
+    var sd = evSides(ch && ch.name);
+    if(sd){
+      var c = [evCore(sd[0]), evCore(sd[1])].sort();
+      return "D:" + c[0] + "|" + c[1];
+    }
+    return "N:" + evKey(ch && ch.name);
+  }
+  function evVariantsOf(ch){
+    var key = evGroupKeyOf(ch);
+    return dailyEventChannels().filter(function(x){
+      return String(x.streamId) !== String(ch.streamId) && evGroupKeyOf(x) === key;
+    });
+  }
+  /* SALTO AUTOMÁTICO DE VARIANTE (paquete de estabilidad
+     de eventos, 2026-11-29): agotadas TODAS las vías del
+     canal en reproducción (directa, convertida, peldaño
+     bajo y sus reintentos — es decir, con el colchón ya
+     vencido), si el canal es de «Eventos del día» y queda
+     una variante hermana sin probar, se salta SOLO a la
+     siguiente, en el orden de la fila, sin mostrar el
+     aviso de error. La sesión de voto de Albert, si la
+     hay, sigue a la señal nueva por su gancho hopTo (como
+     cuando él mismo salta con «Evento Incorrecto»). Solo
+     cuando se agotan las variantes sale el aviso de
+     siempre. */
+  function tryEventHop(){
+    if(S.demo || P.kind !== "live" || !P.channel || !P.eventRow) return false;
+    var vars = evVariantsOf(P.channel);
+    for(var i = 0; i < vars.length; i++){
+      var nx = vars[i];
+      if(P.hopTried && P.hopTried[String(nx.streamId)]) continue;
+      if(isDeadChannel(nx)) continue;
+      playLiveChannel(nx);
+      try{
+        if(window.RagerAlbertPanel && RagerAlbertPanel.hopTo)
+          RagerAlbertPanel.hopTo(String(nx.streamId), nx.name);
+      }catch(e){}
+      return true;
+    }
+    return false;
   }
   function fetchDailyEvents(){
     if(S.demo) return;
@@ -4142,7 +4252,7 @@
     // En Safari el motor es el del sistema y no hay nada que
     // ajustar aquí. Al salir de flotante vuelve el colchón de
     // siempre (30 s).
-    if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : 30; }catch(e){} }
+    if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : ((P.kind === "live" && P.eventRow) ? 50 : 30); }catch(e){} }
   }
   function togglePip(){
     var v = videoEl();
@@ -4548,6 +4658,11 @@
       if(P.kind === "live" || P.kind === "movie" || P.kind === "episode"){
         if(routeRetry()) return;
       }
+      // SALTO DE VARIANTE (paquete de estabilidad de eventos,
+      // 2026-11-29): agotadas todas las vías de este canal, si
+      // es de «Eventos del día» y queda una hermana sin probar,
+      // se salta a ella en silencio en vez de mostrar el aviso.
+      if(P.kind === "live" && tryEventHop()) return;
       // Diagnóstico (2026-11-04): se añade el código de error real del
       // navegador al aviso, para saber POR QUÉ rechaza la señal en vez
       // de adivinar (4=fuente no soportada, 3=decodificación, 2=red).
@@ -4583,8 +4698,17 @@
     if(isHls && !(v.canPlayType("application/vnd.apple.mpegurl")) && window.Hls && Hls.isSupported()){
       // En las conversiones del puente (lista EVENT que va creciendo)
       // hay que empezar desde el primer segmento, no desde el borde en vivo.
-      var hlsCfg = url.indexOf("/remux/") >= 0 ? { maxBufferLength: 30, startPosition: 0 }
-        : (P.kind === "live" ? { maxBufferLength: 30, liveSyncDurationCount: 1, liveMaxLatencyDurationCount: 3, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 }
+      // COLCHÓN GRANDE EN EVENTOS (paquete de estabilidad,
+      // 2026-11-29): los canales de «Eventos del día» cargan
+      // con ~50 s de vídeo por delante (y permiso para
+      // alejarse del borde en vivo), para que un bache del
+      // origen de varios segundos no se vea; el espectador
+      // va algo más detrás del directo a cambio de no
+      // congelarse. Solo eventos: el resto, como siempre.
+      var evBuf = (P.kind === "live" && P.eventRow);
+      var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0 } : { maxBufferLength: 30, startPosition: 0 })
+        : (P.kind === "live" ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 }
+                                    : { maxBufferLength: 30, liveSyncDurationCount: 1, liveMaxLatencyDurationCount: 3, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 })
                              : { maxBufferLength: 30 });
       hls = new Hls(hlsCfg);
       var myHls = hls;
@@ -4891,7 +5015,18 @@
     if(!P.open) P.returnTarget = captureReturn("live");
     saveVodPosition();
     stopPlayer();
+    var prevLiveCh = (P.kind === "live") ? P.channel : null;
     P.kind = "live"; P.channel = ch; P.triedAlt = false; P.onBaja = false; P.bajaGoodTicks = 0;
+    // Paquete de estabilidad de eventos (2026-11-29): si el
+    // canal es de «Eventos del día», lleva colchón grande y
+    // salto de variante. El registro de variantes probadas
+    // se conserva al saltar dentro del mismo evento (el
+    // salto automático y el zapeo entre hermanas) y se
+    // reinicia al cambiar de evento o de contenido.
+    P.eventRow = isEventRowChannel(ch);
+    if(!(prevLiveCh && evGroupKeyOf(prevLiveCh) === evGroupKeyOf(ch))) P.hopTried = {};
+    if(!P.hopTried) P.hopTried = {};
+    P.hopTried[String(ch.streamId)] = 1;
     pushRecent("live", { sid: ch.streamId, ts: Date.now() }, function(e){ return String(e.sid); });
     $("player-name").textContent = ch.number + " · " + ch.name;
     $("player-sub").textContent = S.live.catName[String(ch.categoryId)] || "";
@@ -8458,7 +8593,26 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     resolveEvent: albertResolveEvent, buildFixtures: buildEventFixtures, parseEvent: albParseEvent,
     orderVariants: albOrderVariants, nextIdx: albNextIdx, isRejection: albIsRejectionPhrase,
     isConfirm: albIsConfirmPhrase, confirm: albConfirm,
-    skip: albSkip, nowEvent: function(){ return albNow; } };
+    skip: albSkip, nowEvent: function(){ return albNow; },
+    /* Gancho del SALTO AUTOMÁTICO DE VARIANTE del reproductor
+       (paquete de estabilidad de eventos, 2026-11-29): cuando
+       el reproductor salta solo a otra señal del mismo evento
+       porque la puesta por Albert se degradó, la sesión de
+       voto sigue a la señal nueva — el índice apunta a esa
+       variante (y si la lista de Albert no la traía, se añade:
+       es el mismo evento) — en vez de desarmarse al cambiar el
+       nombre en pantalla. Sin sesión viva, no hace nada. */
+    hopTo: function(id, name){
+      if(!albNow) return false;
+      var sid = String(id);
+      for(var i = 0; i < albNow.variants.length; i++){
+        if(albNow.variants[i].id === sid){ albNow.idx = i; albRenderEvBar(); return true; }
+      }
+      albNow.variants.push({ id: sid, name: name || "", carrier: "" });
+      albNow.idx = albNow.variants.length - 1;
+      albRenderEvBar();
+      return true;
+    } };
 })();
 </script>
 <!-- ===== RAGER · ALBERT EN EL REPRODUCTOR (PREVIA: canales y eventos) · fin ===== -->

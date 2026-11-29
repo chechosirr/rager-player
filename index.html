@@ -2327,23 +2327,79 @@
     if(!ch.isEvent) return false;
     return !!(ch.dailyEvent || (S.live && S.live.probedIds && S.live.probedIds[String(ch.streamId)]));
   }
+  /* Parseo ANCHO del duelo, solo para agrupar variantes:
+     el de la casa (evSides) más lo que los datos de hoy
+     exigen — el portador tras «=» se corta antes («… vs
+     Barcelona = DAZN2 PORTUGAL *») y el duelo separado
+     por « - » también cuenta («09:00 LALIGA EA SPORTS
+     Deportivo - Barcelona» no trae «VS»); y se pelan las
+     palabras de competición pegadas al equipo («LALIGA
+     EA SPORTS Deportivo» → «DEPORTIVO»). El mismo arreglo
+     vive en el puente (evLados). */
+  var EV_COMP_LEAD = { LALIGA: 1, EA: 1, SPORTS: 1, SOCCER: 1, LES: 1, EPL: 1, EVENTO: 1, EVENTOS: 1, VIP: 1, HD: 1, FHD: 1, SD: 1, UHD: 1 };
+  function evSideClean(side){
+    var f = String(side || "").split(" ").filter(Boolean);
+    while(f.length > 1 && EV_COMP_LEAD[f[0]]) f.shift();
+    while(f.length > 1 && EV_COMP_LEAD[f[f.length - 1]]) f.pop();
+    return f.join(" ");
+  }
+  function evSidesWide(name){
+    var clean = String(name || "").replace(/\s+=.*$/, "");
+    var sd = evSides(clean);
+    if(sd) return [evSideClean(sd[0]), evSideClean(sd[1])];
+    var t = clean.replace(EV_TIME_PREFIX_RE, "");
+    var ix = t.indexOf(" - ");
+    if(ix > 0){
+      var a = evSideClean(evKey(t.slice(0, ix))), b = evSideClean(evKey(t.slice(ix + 3)));
+      if(a && b) return [a, b];
+    }
+    return null;
+  }
   /* Clave del evento de un canal: la pareja de equipos del
      duelo (sus núcleos, ordenados), como en el generador y
      en el puente; sin duelo, el nombre normalizado. Dos
      canales con la misma clave son variantes del mismo
      evento. */
   function evGroupKeyOf(ch){
-    var sd = evSides(ch && ch.name);
+    var sd = evSidesWide(ch && ch.name);
     if(sd){
       var c = [evCore(sd[0]), evCore(sd[1])].sort();
       return "D:" + c[0] + "|" + c[1];
     }
     return "N:" + evKey(ch && ch.name);
   }
+  /* Compatibilidad de equipos (la de Albert): el nombre
+     corto y el completo son el mismo equipo. Sirve para
+     que las variantes con el equipo más o menos completo
+     («Deportivo» / «Deportivo La Coruña», de núcleos
+     distintos) se reconozcan del mismo evento. */
+  function evTeamCompatW(a, b){
+    if(a === b) return true;
+    function affix(shortT, longT){
+      var ts = shortT.split(" "), tl = longT.split(" "), i;
+      if(!ts.length || ts.length >= tl.length) return false;
+      var pre = true, suf = true;
+      for(i = 0; i < ts.length; i++){
+        if(ts[i] !== tl[i]) pre = false;
+        if(ts[i] !== tl[tl.length - ts.length + i]) suf = false;
+      }
+      return pre || suf;
+    }
+    if(affix(a, b) || affix(b, a)) return true;
+    var ta = a.split(" "), tb = b.split(" "), shortT = ta.length <= tb.length ? ta : tb, longSet = {};
+    (ta.length <= tb.length ? tb : ta).forEach(function(t){ longSet[t] = 1; });
+    return shortT.length > 0 && shortT.every(function(t){ return !!longSet[t]; });
+  }
+  function evSameEvent(a, b){
+    if(evGroupKeyOf(a) === evGroupKeyOf(b)) return true;
+    var sa = evSidesWide(a && a.name), sb = evSidesWide(b && b.name);
+    if(!sa || !sb) return false;
+    return (evTeamCompatW(sa[0], sb[0]) && evTeamCompatW(sa[1], sb[1])) ||
+           (evTeamCompatW(sa[0], sb[1]) && evTeamCompatW(sa[1], sb[0]));
+  }
   function evVariantsOf(ch){
-    var key = evGroupKeyOf(ch);
     return dailyEventChannels().filter(function(x){
-      return String(x.streamId) !== String(ch.streamId) && evGroupKeyOf(x) === key;
+      return String(x.streamId) !== String(ch.streamId) && evSameEvent(ch, x);
     });
   }
   /* SALTO AUTOMÁTICO DE VARIANTE (paquete de estabilidad
@@ -5024,7 +5080,7 @@
     // salto automático y el zapeo entre hermanas) y se
     // reinicia al cambiar de evento o de contenido.
     P.eventRow = isEventRowChannel(ch);
-    if(!(prevLiveCh && evGroupKeyOf(prevLiveCh) === evGroupKeyOf(ch))) P.hopTried = {};
+    if(!(prevLiveCh && evSameEvent(prevLiveCh, ch))) P.hopTried = {};
     if(!P.hopTried) P.hopTried = {};
     P.hopTried[String(ch.streamId)] = 1;
     pushRecent("live", { sid: ch.streamId, ts: Date.now() }, function(e){ return String(e.sid); });

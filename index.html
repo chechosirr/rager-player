@@ -6820,7 +6820,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
      de protocolo que SOLO entiende esta página; Albert nunca confirma
      la reproducción, de eso se encarga el reproductor al recibirla. */
   var MODO = "\n\nMODO REPRODUCTOR (SOLO en esta página):\nEstás dentro del reproductor web de Rager y el usuario puede pedirte que pongas un canal en vivo.\n- Si el usuario te pide poner, ver, sintonizar o abrir un canal en vivo, o un tema o un país de canales (ejemplos: «pon ESPN Deportes», «quiero ver un canal de noticias de México», «pásame a deportes»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nPONER_CANAL: <el canal, tema o país que pidió, con tus palabras>\n- Si el usuario responde con el nombre de un canal después de que le ofreciste opciones, o elige una opción, usa la misma línea con ese nombre.\n- Si solo pide una recomendación o información sobre canales SIN pedir que lo pongas, responde normal, sin esa línea.\n- También puedes poner películas y series: para eso usa la línea PONER_PELICULA del apartado PELÍCULAS Y SERIES de más abajo, no esta.\n- Nunca digas que ya pusiste un canal ni confirmes la reproducción: de ponerlo se encarga el reproductor cuando recibe tu línea.\n- CONTRASTE CON LA GUÍA DE TV: si junto a la conversación llegan unos «DATOS DE LA GUÍA DE TV» que dicen qué canal está emitiendo a esta hora el programa o el evento que te piden poner, responde ÚNICAMENTE con la línea PONER_CANAL seguida de ESE canal, con el nombre tal como consta en los datos de la guía: ese canal manda sobre cualquier nombre genérico o de evento.";
-  var MODO_EV = "\nEVENTOS (SOLO en esta página):\n- Si el usuario te pide ver el juego, el partido, el encuentro o la pelea de un equipo o de una competición (ejemplos: «ponme el juego del Real Madrid», «quiero ver el partido del Barcelona», «ponme la pelea de UFC», «ponme la Champions», «ponme la pelea de boxeo»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nEVENTO: <el equipo, la competición o el evento que pidió, con tus palabras>\n- Si pregunta por un evento SIN pedir que lo pongas (¿a qué hora juega el Madrid?, ¿juega hoy el Barcelona?, ¿quién pasa el partido del América?), responde ÚNICAMENTE con esta línea:\nEVENTO_INFO: <el equipo o el evento>\n- Si pide un canal por su nombre (ESPN Deportes, TUDN, un canal de noticias de México…), usa PONER_CANAL como hasta ahora: EVENTO es solo para equipos, competiciones y eventos deportivos concretos, no para nombres de canal.\n- Nunca afirmes la hora de un partido ni qué canal lo pasa: de eso se encarga el reproductor cuando recibe tu línea, igual que con PONER_CANAL.";
+  var MODO_EV = "\nEVENTOS (SOLO en esta página):\n- Si el usuario te pide ver el juego, el partido, el encuentro o la pelea de un equipo o de una competición (ejemplos: «ponme el juego del Real Madrid», «quiero ver el partido del Barcelona», «ponme la pelea de UFC», «ponme la Champions», «ponme la pelea de boxeo»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nEVENTO: <el equipo, la competición o el evento que pidió, con tus palabras>\n- Si pregunta por un evento SIN pedir que lo pongas (¿a qué hora juega el Madrid?, ¿juega hoy el Barcelona?, ¿quién pasa el partido del América?), responde ÚNICAMENTE con esta línea:\nEVENTO_INFO: <el equipo o el evento>\n- Si pide un canal por su nombre (ESPN Deportes, TUDN, un canal de noticias de México…), usa PONER_CANAL como hasta ahora: EVENTO es solo para equipos, competiciones y eventos deportivos concretos, no para nombres de canal.\n- Nunca afirmes la hora de un partido ni qué canal lo pasa: de eso se encarga el reproductor cuando recibe tu línea, igual que con PONER_CANAL.\n- Escribe el equipo o la competición TAL COMO lo dijo el usuario, con su apodo o su falta leve («Barsa», «Villareal», «el Atleti», «el Submarino»): el reproductor entiende esas formas igual que el nombre oficial; no lo sustituyas por otro equipo ni lo «corrijas» a un nombre distinto.";
   var MODO_PELI = "\nPELÍCULAS Y SERIES (SOLO en esta página):\n- Si el usuario te pide ver o poner una película o una serie concreta («ponme la película X», «quiero ver la serie Y», «pásame X»), responde ÚNICAMENTE con esta línea y nada más, sin saludos ni explicaciones:\nPONER_PELICULA: <el título, con tus palabras o tal como conste en los datos del catálogo>\n- Si le recomendaste películas o series (con los «DATOS DEL CATÁLOGO DE PELÍCULAS Y SERIES») y acepta («sí», «ponme esa», «la primera», «esa misma»), responde ÚNICAMENTE con la misma línea y el título aceptado, tal como consta en los datos.\n- Si solo pide una recomendación SIN pedir que la pongas, responde normal recomendando desde los datos, sin esa línea.\n- Nunca digas que ya la pusiste ni confirmes la reproducción: de ponerla se encarga el reproductor cuando recibe tu línea. Si el reproductor no la encuentra, él mismo se lo dirá.\n- Esta línea es solo para películas y series del catálogo: para canales en vivo usa PONER_CANAL y para partidos o peleas, EVENTO.";
   var SYS = KB + MODO + MODO_EV + MODO_PELI;
 
@@ -6848,6 +6848,31 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
   ];
   var ALB_COUNTRIES = { mexico:'México', espana:'España', colombia:'Colombia', argentina:'Argentina', chile:'Chile', peru:'Perú', venezuela:'Venezuela', ecuador:'Ecuador', bolivia:'Bolivia', paraguay:'Paraguay', uruguay:'Uruguay', panama:'Panamá', costarica:'Costa Rica', nicaragua:'Nicaragua', honduras:'Honduras', guatemala:'Guatemala', elsalvador:'El Salvador', cuba:'Cuba', dominicana:'República Dominicana', republicadominicana:'República Dominicana', puertorico:'Puerto Rico', estadosunidos:'Estados Unidos', eeuu:'Estados Unidos', usa:'Estados Unidos', brasil:'Brasil', brazil:'Brasil' };
   var ALB_NEWS_NAME = /(notic|foro|milenio|adn|imagen|teleformula|heraldo|unotv|nmas|informativ)/;
+  /* Comprensión tolerante (2026-11-29): distancia de edición y
+     emparejamiento difuso de palabras — una falta leve del
+     cliente («Villareal», «ESPN deporte») no tumba la
+     coincidencia. Misma regla que en el servidor y en la app:
+     misma inicial, distancia 1 (palabras de 5 a 7 letras) o 2
+     (de 8 o más). */
+  function albLev(a, b){
+    if(a === b) return 0;
+    if(Math.abs(a.length - b.length) > 2) return 3;
+    var prev = [], cur = [], i, j;
+    for(j = 0; j <= b.length; j++) prev.push(j);
+    for(i = 1; i <= a.length; i++){
+      cur = [i];
+      for(j = 1; j <= b.length; j++){
+        cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  function albFuzzyTok(tok, word){
+    if(!tok || !word || tok[0] !== word[0]) return false;
+    if(tok.length < 5 || word.length < 5) return false;
+    return albLev(tok, word) <= (word.length < 8 ? 1 : 2);
+  }
   function albertResolve(query, master, H){
     var q = String(query || '').trim();
     if(!q || !master || !master.length) return { action:'none' };
@@ -6893,15 +6918,37 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       if(subKeys.length === 1) return { action:'tune', ch: bestOf(sub) };
       if(subKeys.length > 1) return { action:'options', list: rank(subKeys).slice(0, 6) };
     }
-    /* C) Todas las palabras con contenido están en el nombre. */
+    /* C) Todas las palabras con contenido están en el nombre.
+       Los dígitos casan como PALABRA COMPLETA: el «2» de
+       «canal 2» no puede colarse dentro del 12, del 20 ni del
+       21 (antes casaba por subcadena y el canal pedido salía
+       enterrado entre opciones de otros numerados). */
     if(content.length){
       var tok = alive.filter(function(ch){
-        var nn = ' ' + H.norm(ch.name) + ' ';
-        return content.every(function(t){ return nn.indexOf(' ' + t) >= 0 || H.norm(ch.name).indexOf(t) >= 0; });
+        var raw = H.norm(ch.name);
+        var nn = ' ' + raw + ' ';
+        return content.every(function(t){
+          if(/^\d+$/.test(t)) return nn.indexOf(' ' + t + ' ') >= 0;
+          return raw.indexOf(t) >= 0;
+        });
       });
       var tokKeys = groupByKey(tok);
       if(tokKeys.length === 1) return { action:'tune', ch: bestOf(tok) };
       if(tokKeys.length > 1) return { action:'options', list: rank(tokKeys).slice(0, 6) };
+      /* C2) Red difusa: cada palabra pedida casa con alguna
+         palabra del nombre con una falta leve («espn deporte»
+         encuentra ESPN Deportes). Solo si la exacta no dio
+         nada. */
+      var fuz = alive.filter(function(ch){
+        var words = H.norm(ch.name).split(/\s+/).filter(Boolean);
+        return content.every(function(t){
+          if(/^\d+$/.test(t)) return (' ' + H.norm(ch.name) + ' ').indexOf(' ' + t + ' ') >= 0;
+          return words.some(function(w){ return w === t || albFuzzyTok(t, w); });
+        });
+      });
+      var fuzKeys = groupByKey(fuz);
+      if(fuzKeys.length === 1) return { action:'tune', ch: bestOf(fuz) };
+      if(fuzKeys.length > 1) return { action:'options', list: rank(fuzKeys).slice(0, 6) };
     }
     /* D) Tema y/o país: se detectan en lo pedido; lo que sobre de
        nombre sirve de filtro dentro del grupo. */
@@ -7169,8 +7216,17 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     if(/\bATLETICO\b|\bATLETI\b/.test(qn)) info.team = 'ATLETICO MADRID';
     else if(/\bREAL MADRID\b/.test(qn) || /\bMADRID\b/.test(qn)) info.team = 'REAL MADRID';
     else if(/\bBARCELONA SC\b/.test(qn)) info.team = 'BARCELONA SC';
-    else if(/\bBARCELONA\b/.test(qn) || /\bBARCA\b/.test(qn)) info.team = 'FCB';
+    else if(/\bBARCELONA\b/.test(qn) || /\bBARCA\b/.test(qn) || /\bBARSA\b/.test(qn)) info.team = 'FCB';
     else if(/\bMANCHESTER UNITED\b|\bMAN UTD\b|\bMAN UNITED\b/.test(qn)) info.team = 'MANCHESTER UNITED';
+    /* Apodos de la calle (2026-11-29): el cliente no dicta el
+       nombre oficial; «el Submarino», «los Gunners», «los
+       Spurs», «el City» son el Villarreal, el Arsenal, el
+       Tottenham y el Manchester City. */
+    else if(/\bSUBMARINO\b/.test(qn)) info.team = 'VILLARREAL';
+    else if(/\bGUNNERS\b/.test(qn)) info.team = 'ARSENAL';
+    else if(/\bSPURS\b/.test(qn)) info.team = 'TOTTENHAM';
+    else if(/\bREDS\b/.test(qn)) info.team = 'LIVERPOOL';
+    else if(/\bCITY\b/.test(qn) && !/\bKANSAS\b/.test(qn)) info.team = 'MANCHESTER CITY';
     if(/\bCHAMPIONS\b|\bUCL\b/.test(qn)) info.comp = 'CHAMPIONS';
     else if(/\bLALIGA\b|\bLA LIGA\b|\bLIGA ESPANOLA\b/.test(qn)) info.comp = 'LALIGA';
     else if(/\bPREMIER\b|\bEPL\b|\bLIGA INGLESA\b/.test(qn)) info.comp = 'PREMIER';
@@ -7190,6 +7246,16 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
          mismo partido trae también «BARCELONA SC», es el club
          ecuatoriano y NO cuenta como el Barça. */
       return fx.teamSet.indexOf('BARCELONA') >= 0 && fx.teamSet.indexOf('BARCELONA SC') < 0;
+    }
+    if(team === 'ATLETICO MADRID'){
+      /* SOLO el Atlético de Madrid: «Atlético» a secas NO
+         puede cazar los Atlético brasileños (Mineiro,
+         Paranaense) ni ningún otro Atlético — el lado tiene
+         que ser el de Madrid, entero. */
+      return fx.teamSet.some(function(t){
+        return t === 'ATLETICO MADRID' || t === 'ATLETICO DE MADRID' ||
+          t.indexOf('ATLETICO MADRID ') === 0 || t.indexOf('ATLETICO DE MADRID ') === 0;
+      });
     }
     return fx.teamSet.some(function(t){ return t === team || t.indexOf(team + ' ') === 0; });
   }
@@ -7244,11 +7310,6 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     var matched = [];
     if(info.team){
       matched = fixtures.filter(function(fx){ return albFxHasTeam(fx, info.team); });
-      if(!matched.length && info.team === 'ATLETICO MADRID'){
-        matched = fixtures.filter(function(fx){
-          return fx.teamSet.some(function(t){ return t.indexOf('ATLETICO') === 0; });
-        });
-      }
     }
     if(!matched.length && info.comp){
       matched = fixtures.filter(function(fx){ return albFxCompMatch(fx, info.comp); });
@@ -7259,6 +7320,20 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     if(!matched.length && !info.team && !info.comp && !info.pelea && !info.ufc){
       var phrase = albEvPhrase(query);
       if(phrase) matched = fixtures.filter(function(fx){ return albFxPhraseMatch(fx, phrase); });
+      if(!matched.length && phrase){
+        /* Red difusa sobre el NÚCLEO de cada equipo: «Villareal»
+           (una erre de menos) casa con el Villarreal igual que
+           en el servidor y en la app. */
+        var qtoks = phrase.split(' ').filter(function(t){ return t.length >= 5; });
+        if(qtoks.length){
+          matched = fixtures.filter(function(fx){
+            return fx.sides.some(function(side){
+              var core = albEvCore(side);
+              return core.length >= 5 && qtoks.some(function(t){ return albFuzzyTok(t, core); });
+            });
+          });
+        }
+      }
     }
     var sugg = albEvSuggestions(fixtures);
     if(matched.length){
@@ -7281,8 +7356,17 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     return false;
   }
   function albFmtTime(ms){
-    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    /* Las horas de EVENTO se dicen siempre en hora del
+       Pacífico de Estados Unidos (America/Los_Angeles),
+       esté el aparato en la zona que esté (orden de Sergio,
+       2026-11-29). */
+    try{
+      return new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
+    }catch(e){
+      return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
   }
+  var ALB_PAC = ', hora del Pacífico de Estados Unidos';
   var ALB_COMP_LABELS = { 'LALIGA': 'LaLiga', 'PREMIER LEAGUE': 'Premier League', 'CAF CHAMPIONS': 'la Champions de África (CAF)', 'BOX': 'Boxeo', 'LIGA MX': 'Liga MX', 'NCAA FOOTBALL': 'NCAA Football', 'BUNDESLIGA': 'Bundesliga', 'SERIE A': 'Serie A', 'LIBERTADORES': 'Libertadores', 'CHAMPIONS': 'la Champions', 'PREMIER': 'la Premier League', 'NBA': 'la NBA', 'NHL': 'la NHL', 'MLS': 'la MLS', 'NFL': 'la NFL' };
   function albCompLabel(comp){ return ALB_COMP_LABELS[comp] || comp || ''; }
   var ALB_TEAM_LABELS = { 'REAL MADRID': 'Real Madrid', 'ATLETICO MADRID': 'Atlético de Madrid', 'FCB': 'FC Barcelona', 'BARCELONA SC': 'Barcelona SC', 'MANCHESTER UNITED': 'Manchester United' };
@@ -7788,7 +7872,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     if(!v) return;
     var via = v.carrier ? (' por ' + v.carrier) : (' (canal ' + (v.ch.number || '') + ')');
     var msg = 'Te puse el ' + fx.label + via + '.' +
-      (warn ? ' Ojo: el evento empieza a las ' + albFmtTime(fx.startMs) + '.' : ' ¡A disfrutar!');
+      (warn ? ' Ojo: el evento empieza a las ' + albFmtTime(fx.startMs) + ALB_PAC + '.' : ' ¡A disfrutar!');
     sayAsAlbert(msg + (note || ''));
     /* La lista ordenada de señales de este evento queda ARMADA
        (también al abrir por adelantado el canal de un evento
@@ -7862,13 +7946,13 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       return;
     }
     if(fx.state === 'future'){
-      sayAsAlbert('El ' + fx.label + albCompSuffix(fx) + ' es hoy a las ' + albFmtTime(fx.startMs) +
+      sayAsAlbert('El ' + fx.label + albCompSuffix(fx) + ' es hoy a las ' + albFmtTime(fx.startMs) + ALB_PAC +
         ' y lo pasa ' + albViaName(fx) + '. Todavía no empieza; si quieres, te abro el canal desde ya.' + albOthers(fx));
       showActionChip('Abrir el canal ahora', function(){ tuneFixture(fx, true); });
       albShowCarrierChip(albCarrierOf(fx), (albOrdered(fx)[0] || fx.variants[0]).ch.streamId);
       return;
     }
-    sayAsAlbert('El ' + fx.label + ' de hoy ya terminó (empezó a las ' + albFmtTime(fx.startMs) + ').');
+    sayAsAlbert('El ' + fx.label + ' de hoy ya terminó (empezó a las ' + albFmtTime(fx.startMs) + ALB_PAC + ').');
     if(sugg && sugg.length){
       sayAsAlbert('Esto otro sigue hoy:');
       showFixtureChips(sugg.filter(function(g){ return g !== fx; }).slice(0, 5), true);
@@ -7882,7 +7966,7 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
       if(wantTune && live.length === 1){
         var fx = live[0];
         var fut = res.list.filter(function(g){ return g !== fx && g.state === 'future'; });
-        var note = fut.length ? ' Y a las ' + albFmtTime(fut[0].startMs) + ' viene el ' + fut[0].label + '.' : '';
+        var note = fut.length ? ' Y a las ' + albFmtTime(fut[0].startMs) + ALB_PAC + ' viene el ' + fut[0].label + '.' : '';
         tuneFixture(fx, false, note);
         return;
       }

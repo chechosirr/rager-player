@@ -7227,6 +7227,36 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
     else if(/\bSPURS\b/.test(qn)) info.team = 'TOTTENHAM';
     else if(/\bREDS\b/.test(qn)) info.team = 'LIVERPOOL';
     else if(/\bCITY\b/.test(qn) && !/\bKANSAS\b/.test(qn)) info.team = 'MANCHESTER CITY';
+    /* Equipos conocidos de una palabra: detectarlos aquí hace
+       que una puesta que el modelo despachó por la vía de
+       canales («PONER_CANAL: Villareal») se intente primero
+       por la vía de eventos, que es la suya; si el equipo no
+       juega hoy, la vía de eventos se rinde y manda la de
+       canales, como siempre. */
+    else if(/\bVILLARREAL\b/.test(qn)) info.team = 'VILLARREAL';
+    else if(/\bSEVILLA\b/.test(qn)) info.team = 'SEVILLA';
+    else if(/\bVALENCIA\b/.test(qn)) info.team = 'VALENCIA';
+    else if(/\bARSENAL\b/.test(qn)) info.team = 'ARSENAL';
+    else if(/\bCHELSEA\b/.test(qn)) info.team = 'CHELSEA';
+    else if(/\bLIVERPOOL\b/.test(qn)) info.team = 'LIVERPOOL';
+    else if(/\bTOTTENHAM\b/.test(qn)) info.team = 'TOTTENHAM';
+    else if(/\bNEWCASTLE\b/.test(qn)) info.team = 'NEWCASTLE';
+    else if(/\bBAYERN\b/.test(qn)) info.team = 'BAYERN';
+    else if(/\bDORTMUND\b/.test(qn)) info.team = 'DORTMUND';
+    else if(/\bBENFICA\b/.test(qn)) info.team = 'BENFICA';
+    else if(/\bPORTO\b/.test(qn)) info.team = 'PORTO';
+    if(!info.team){
+      /* La misma detección con una falta leve («Villareal»):
+         el núcleo del equipo casa con un token de la pregunta. */
+      var cores = ['VILLARREAL', 'ARSENAL', 'CHELSEA', 'LIVERPOOL', 'TOTTENHAM',
+                   'NEWCASTLE', 'DORTMUND', 'BENFICA', 'VALENCIA', 'SEVILLA'];
+      var qt = qn.split(' ');
+      for(var ci = 0; ci < cores.length && !info.team; ci++){
+        for(var ti2 = 0; ti2 < qt.length; ti2++){
+          if(albFuzzyTok(qt[ti2], cores[ci])){ info.team = cores[ci]; break; }
+        }
+      }
+    }
     if(/\bCHAMPIONS\b|\bUCL\b/.test(qn)) info.comp = 'CHAMPIONS';
     else if(/\bLALIGA\b|\bLA LIGA\b|\bLIGA ESPANOLA\b/.test(qn)) info.comp = 'LALIGA';
     else if(/\bPREMIER\b|\bEPL\b|\bLIGA INGLESA\b/.test(qn)) info.comp = 'PREMIER';
@@ -7257,7 +7287,14 @@ function closeProfileMenuSafe(){ var m = document.getElementById("profile-menu")
           t.indexOf('ATLETICO MADRID ') === 0 || t.indexOf('ATLETICO DE MADRID ') === 0;
       });
     }
-    return fx.teamSet.some(function(t){ return t === team || t.indexOf(team + ' ') === 0; });
+    return fx.teamSet.some(function(t){
+      if(t === team || t.indexOf(team + ' ') === 0) return true;
+      /* Equipo de una palabra dentro de un nombre compuesto
+         («FC PORTO», «FC BAYERN MUNICH»): casa como palabra
+         entera, no como subcadena. */
+      if(team.indexOf(' ') < 0) return (' ' + t + ' ').indexOf(' ' + team + ' ') >= 0;
+      return false;
+    });
   }
   function albFxIsPelea(fx){
     return /\bUFC\b|\bBOXEO\b|\bBOX\b|\bMMA\b|BKFC/.test(fx.compHay);

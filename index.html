@@ -1815,6 +1815,27 @@
        EVENT_PAREN_RE.test(ch.name || "") || EVENT_WORD_RE.test(ch.name || "")) return true;
     return false;
   }
+  /* Deportes inestables (la misma regla del puente, viva.go):
+     categoría deportiva FIJA del proveedor (fuera las de
+     eventos) o marca deportiva en el nombre, y nota de
+     estabilidad < 600. Los de evento quedan fuera siempre. */
+  var SPORT_CAT_KEYS = ["DEPORTES", "SPORT", "ESPN", "FOX SPORTS", "DAZN", "UEFA",
+    "PREM1ER", "LIG4", "TIGO SPORTS", "D SP0RTS", "S K Y SPORTS"];
+  var SPORT_BRANDS = ["ESPN", "WIN SPORTS", "TENNIS CHANNEL", "FOX SPORT", "TUDN",
+    "BEIN SPORT", "SKY SPORT", "DAZN", "GOLF CHANNEL", "NBA TV", "NFL NETWORK",
+    "MLB NETWORK", "TYC SPORT", "DIRECTV SPORT", "DSPORT", "CLARO SPORT",
+    "TIGO SPORT", "SPORTV", "EUROSPORT"];
+  function isUnstableSport(ch, catName){
+    if(ch.isEvent) return false;
+    if(!(stabScore(ch) < 600)) return false;
+    var cn = clsNorm(catName);
+    var catSport = !(cn.indexOf("EVENT") >= 0 || cn.indexOf("PPV") >= 0 ||
+                     cn.indexOf("TEAMS") >= 0 || cn.indexOf("SOLO") >= 0) &&
+      SPORT_CAT_KEYS.some(function(k){ return cn.indexOf(k) >= 0; });
+    if(catSport) return true;
+    var nn = clsNorm(ch.name || "");
+    return SPORT_BRANDS.some(function(k){ return nn.indexOf(k) >= 0; });
+  }
   function isDailyEvent(ch, catName){
     return isCartelera(ch.name) || clsNorm(catName) === "DEPORTES DIARIOS VIP";
   }
@@ -2240,6 +2261,7 @@
     master.forEach(function(ch){
       var cn = catName[String(ch.categoryId)] || "";
       ch.isEvent = isEventChannel(ch, cn);
+      ch.sportUnstable = isUnstableSport(ch, cn);
       ch.dailyEvent = isDailyEvent(ch, cn);
       ch.own = ch.isEvent ? "" : ownCategoryOf(ch, cn);
       /* Barra de calidad 600 (Sergio, 2026-12-01): todo canal
@@ -4608,7 +4630,7 @@
     // En Safari el motor es el del sistema y no hay nada que
     // ajustar aquí. Al salir de flotante vuelve el colchón de
     // siempre (30 s).
-    if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : ((P.kind === "live" && P.eventRow) ? 50 : 30); }catch(e){} }
+    if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : ((P.kind === "live" && (P.eventRow || P.sportRow)) ? 50 : 30); }catch(e){} }
   }
   function togglePip(){
     var v = videoEl();
@@ -5060,8 +5082,13 @@
       // alejarse del borde en vivo), para que un bache del
       // origen de varios segundos no se vea; el espectador
       // va algo más detrás del directo a cambio de no
-      // congelarse. Solo eventos: el resto, como siempre.
-      var evBuf = (P.kind === "live" && P.eventRow);
+      // congelarse. Desde la orden de Sergio del 2026-12-01
+      // el mismo colchón de 50 s vale para los DEPORTES
+      // INESTABLES (nota <600, sin los de eventos) también
+      // en Rager; el resto de canales, con su colchón de
+      // siempre (30 s de objetivo, por encima de los 15 s
+      // de base que pidió Sergio ese mismo día).
+      var evBuf = (P.kind === "live" && (P.eventRow || P.sportRow));
       var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0 } : { maxBufferLength: 30, startPosition: 0 })
         : (P.kind === "live" ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 }
                                     : { maxBufferLength: 30, liveSyncDurationCount: 1, liveMaxLatencyDurationCount: 3, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 })
@@ -5380,6 +5407,9 @@
     // salto automático y el zapeo entre hermanas) y se
     // reinicia al cambiar de evento o de contenido.
     P.eventRow = isEventRowChannel(ch);
+    // Deporte inestable (<600, sin eventos): colchón de 50 s
+    // también en Rager (orden de Sergio, 2026-12-01).
+    P.sportRow = !!ch.sportUnstable;
     if(!(prevLiveCh && evSameEvent(prevLiveCh, ch))) P.hopTried = {};
     if(!P.hopTried) P.hopTried = {};
     P.hopTried[String(ch.streamId)] = 1;

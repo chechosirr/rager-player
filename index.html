@@ -1780,6 +1780,8 @@
   var EVENT_CAT_RE = /(EVENT|EVENTO|PPV|SOLO EVENTOS)/;
   var EVENT_NAME_RE = /(SOLO EVENTO|EN EVENTO)/i;
   var EVENT_NAME_START_RE = /^\s*EVENTOS?\b/i;
+  var EVENT_PAREN_RE = /\(\s*((SOLO\s+)?EVENTOS?\b|SOMENTE\s+EM\s+EVENTOS?\b)/i;
+  var EVENT_WORD_RE = /\bEVENTOS?\b/i;
   function isCartelera(name){
     var n = (name || "").trim();
     if(/^\d{1,2}:\d{2}\b/.test(n)) return true;
@@ -1794,7 +1796,12 @@
      «Teams» de ligas USA y la de deportes diarios VIP, cuyos
      canales nacen cada día con su partido) o si el nombre lo
      marca como señal de solo eventos («(Solo Eventos)»,
-     «EVENTOS DISNEY+» al frente). Ya NO basta la cartelera
+     «EVENTOS DISNEY+» al frente). Desde el 2026-12-01 (la
+     misma regla del puente) también cuentan la marca de
+     evento ENTRE PARÉNTESIS en cualquier parte del nombre
+     («… (Eventos)», «… (Somente em eventos)») y la palabra
+     suelta EVENTO/EVENTOS en cualquier parte («ZAPPING
+     EVENTOS», «EC: EVENTO ECUADOR»). Ya NO basta la cartelera
      (hora + equipos): el proveedor renombra canales FIJOS con
      el partido durante el juego (visto: «MLB NETWORK» de USA
      SPORTS en el feed del día); ni la palabra suelta «PPV»
@@ -1804,7 +1811,8 @@
   function isEventChannel(ch, catName){
     var cn = clsNorm(catName);
     if(EVENT_CAT_RE.test(cn) || cn.indexOf("TEAMS NBA") === 0 || cn === "DEPORTES DIARIOS VIP") return true;
-    if(EVENT_NAME_RE.test(ch.name || "") || EVENT_NAME_START_RE.test(ch.name || "")) return true;
+    if(EVENT_NAME_RE.test(ch.name || "") || EVENT_NAME_START_RE.test(ch.name || "") ||
+       EVENT_PAREN_RE.test(ch.name || "") || EVENT_WORD_RE.test(ch.name || "")) return true;
     return false;
   }
   function isDailyEvent(ch, catName){
@@ -2296,7 +2304,11 @@
      es eventPriorityOf: peldaño*1000 + (sin peldaño, la
      prioridad anterior); dentro de cada peldaño desempatan
      la estabilidad y el orden de la lista. */
-  var EV_RE_CHAMPIONS = /CHAMPIONS|CAMPEONES|EVENTOS DISNEY|EVENTOS FOX ONE|\bUCL\b/;
+  // «Championship» NO es «Champions» (orden de Sergio,
+  // 2026-12-01): el peldaño de Champions exige «Champions
+  // League», «Liga de Campeones» o «UCL»; los portadores de
+  // la UEFA cuentan como Champions también por el nombre.
+  var EV_RE_CHAMPIONS = /CHAMPIONS LEAGUE|LIGA DE CAMPEONES|EVENTOS DISNEY|EVENTOS FOX ONE|\bUCL\b/;
   var EV_RE_MADRID = /\bREAL MADRID\b/;
   var EV_RE_MADRID_GEN = /\bMADRID\b/;
   var EV_RE_ATLETI = /ATLETICO/;
@@ -3824,8 +3836,8 @@
     // no entran en las categorías (salen de S.live.normals).
     var evs = dailyEventChannels();
     if(evs.length){
-      host.appendChild(rowBlock("Eventos del día", evs.slice(0, 20).map(function(ch){ return channelCard(ch); }), function(){
-        openGrid({ kind: "channels", title: "Eventos del día", items: evs });
+      host.appendChild(rowBlock("Eventos del día (Solo reproducen cuando está el evento)", evs.slice(0, 20).map(function(ch){ return channelCard(ch); }), function(){
+        openGrid({ kind: "channels", title: "Eventos del día (Solo reproducen cuando está el evento)", items: evs });
         S.gridReturn = "live";
       }));
     }

@@ -1763,9 +1763,10 @@
      y en el trabajo diario del servidor.
      ================================================================ */
   /* Estructura de Canales (orden de Sergio, 2026-11-20): los
-     grupos fijos de TAXONOMY, después los PAÍSES presentes en
-     orden alfabético («Otros países» cierra el bloque) y
-     «Adultos» al final de todo. Arriba de todo van los tres
+     grupos fijos de TAXONOMY, después los grupos regionales
+     en su orden fijo (2026-12-01: Estados Unidos y Canadá,
+     México, Centro América, Sudamérica, Europa, Asia, África,
+     Resto del mundo) y «Adultos» al final de todo. Arriba de todo van los tres
      estantes del reproductor: Top 10 semanal, Recientes y
      Eventos del día. La asignación de cada canal es la misma
      que usa la fachada del puente para agrupar, ejecutada
@@ -3829,8 +3830,8 @@
       }));
     }
     // 4) Filas por la estructura: grupos fijos de TAXONOMY,
-    // grupos regionales en orden alfabético, «Extras» como
-    // penúltima y «Adultos» al final de todo.
+    // grupos regionales en el orden fijo de Sergio, «Extras»
+    // como penúltima y «Adultos» al final de todo.
     var byOwn = {};
     S.live.normals.forEach(function(ch){
       var b = ch.own || "Variedades";
@@ -3842,9 +3843,19 @@
     var fixedSet = {};
     TAXONOMY.forEach(function(b){ fixedSet[b] = 1; });
     var countries = Object.keys(byOwn).filter(function(b){ return !fixedSet[b] && b !== "Adultos" && b !== "Extras"; });
+    // Orden FIJO de los grupos regionales (orden de Sergio,
+    // 2026-12-01): el mismo que sirve el puente. Cualquier otro
+    // grupo no fijo va después de los 8, en A–Z, y
+    // «Otros países» cierra el bloque, como antes.
+    var REGION_ORDER = ["Estados Unidos y Canadá", "México", "Centro América",
+      "Sudamérica", "Europa", "Asia", "África", "Resto del mundo"];
     countries.sort(function(a, b){
       if(a === "Otros países") return 1;
       if(b === "Otros países") return -1;
+      var ra = REGION_ORDER.indexOf(a), rb = REGION_ORDER.indexOf(b);
+      if(ra >= 0 && rb >= 0) return ra - rb;
+      if(ra >= 0) return -1;
+      if(rb >= 0) return 1;
       var fa = foldUpper(a), fb = foldUpper(b);
       return fa < fb ? -1 : (fa > fb ? 1 : 0);
     });

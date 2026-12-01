@@ -1914,6 +1914,57 @@
     return String(s || "").toUpperCase().replace(/Á/g, "A").replace(/É/g, "E")
       .replace(/Í/g, "I").replace(/Ó/g, "O").replace(/Ú/g, "U").replace(/Ü/g, "U");
   }
+  /* Agrupación regional de los países (Sergio, 2026-12-01):
+     las categorías que son un PAÍS se funden en 8 grupos. Se
+     aplica DESPUÉS de saber el país (por el rótulo del nombre o
+     por la categoría del panel). «Variedades» no es un país y
+     queda como está; todo país no listado cae en
+     «Resto del mundo» (ahí va también «Otros países»). */
+  var REGION_OF_COUNTRY = {
+    "Estados Unidos": "Estados Unidos y Canadá", "Canadá": "Estados Unidos y Canadá",
+    "México": "México",
+    "Guatemala": "Centro América", "Honduras": "Centro América",
+    "El Salvador": "Centro América", "Nicaragua": "Centro América",
+    "Costa Rica": "Centro América", "Panamá": "Centro América",
+    "Argentina": "Sudamérica", "Bolivia": "Sudamérica", "Brasil": "Sudamérica",
+    "Chile": "Sudamérica", "Colombia": "Sudamérica", "Ecuador": "Sudamérica",
+    "Paraguay": "Sudamérica", "Perú": "Sudamérica", "Uruguay": "Sudamérica",
+    "Venezuela": "Sudamérica",
+    "Albania": "Europa", "Alemania": "Europa", "Andorra": "Europa",
+    "Austria": "Europa", "Bélgica": "Europa", "Bielorrusia": "Europa",
+    "Bosnia y Herzegovina": "Europa", "Bulgaria": "Europa", "Chequia": "Europa",
+    "Croacia": "Europa", "Dinamarca": "Europa", "Eslovaquia": "Europa",
+    "Eslovenia": "Europa", "España": "Europa", "Estonia": "Europa",
+    "Finlandia": "Europa", "Francia": "Europa", "Grecia": "Europa",
+    "Hungría": "Europa", "Irlanda": "Europa", "Islandia": "Europa",
+    "Italia": "Europa", "Lituania": "Europa", "Luxemburgo": "Europa",
+    "Noruega": "Europa", "Países Bajos": "Europa", "Polonia": "Europa",
+    "Portugal": "Europa", "Reino Unido": "Europa", "Rumania": "Europa",
+    "Rusia": "Europa", "Serbia": "Europa", "Suecia": "Europa",
+    "Suiza": "Europa", "Ucrania": "Europa",
+    "Afganistán": "Asia", "Arabia Saudita": "Asia", "Bangladés": "Asia",
+    "China": "Asia", "Corea del Sur": "Asia",
+    "Emiratos Árabes Unidos": "Asia", "Filipinas": "Asia", "India": "Asia",
+    "Indonesia": "Asia", "Irak": "Asia", "Irán": "Asia", "Israel": "Asia",
+    "Japón": "Asia", "Pakistán": "Asia", "Siria": "Asia",
+    "Tailandia": "Asia", "Taiwán": "Asia", "Turquía": "Asia",
+    "Uzbekistán": "Asia", "Vietnam": "Asia",
+    "Angola": "África", "Argelia": "África", "Camerún": "África",
+    "Costa de Marfil": "África", "Egipto": "África", "Ghana": "África",
+    "Kenia": "África", "Marruecos": "África", "Nigeria": "África",
+    "RD del Congo": "África", "Sudáfrica": "África", "Uganda": "África",
+    "Australia": "Resto del mundo", "Bahamas": "Resto del mundo",
+    "Bermudas": "Resto del mundo", "Cuba": "Resto del mundo",
+    "Curazao": "Resto del mundo", "Haití": "Resto del mundo",
+    "Jamaica": "Resto del mundo", "Nueva Zelanda": "Resto del mundo",
+    "Puerto Rico": "Resto del mundo",
+    "República Dominicana": "Resto del mundo",
+    "Otros países": "Resto del mundo"
+  };
+  function regionGroupOf(country){
+    if(!country || country === "Variedades") return "Variedades";
+    return REGION_OF_COUNTRY[country] || "Resto del mundo";
+  }
   function ownCategoryOf(ch, catName){
     var cn = clsNorm(catName), i, j;
     for(i = 0; i < CAT_RULES.length; i++)
@@ -1924,8 +1975,8 @@
       for(j = 0; j < NAME_RULES[i][1].length; j++)
         if(nn.indexOf(" " + NAME_RULES[i][1][j] + " ") >= 0) return NAME_RULES[i][0];
     var p = countryOfName(ch.name);
-    if(p) return p;
-    return countryOfCat(catName);
+    if(p) return regionGroupOf(p);
+    return regionGroupOf(countryOfCat(catName));
   }
   /* Prioridad al español (pedido de Sergio 4-nov): dentro de cada
      categoría, los canales en español salen primero en las filas y
@@ -1994,7 +2045,14 @@
     fetch(SERVER + "/estabilidad.json").then(function(r){ return r.json(); }).then(function(j){
       if(j && j.scores){
         stabScores = j.scores;
-        if(S.live && S.section === "live" && !S.searchActive) renderLiveRows();
+        /* Al llegar las notas se REENVUELVE el catálogo: la
+           barra de calidad 600 («Extras») se asigna en wrapLive
+           y depende de estas notas (mismo patrón que
+           fetchDeadChannels). */
+        if(S.live){
+          S.live = wrapLive(S.live.cats, S.live.channels, S.live.master);
+          if(S.section === "live" && !S.searchActive) renderLiveRows();
+        }
       }
     }).catch(function(){});
   }
@@ -2044,6 +2102,29 @@
     list.forEach(function(x, i){ (set[String(idFn(x))] ? a : b).push({ x: x, i: i }); });
     a.sort(function(p, q){ return (stabScore(chFn(q.x)) - stabScore(chFn(p.x))) || (p.i - q.i); });
     return a.map(function(o){ return o.x; }).concat(b.map(function(o){ return o.x; }));
+  }
+  /* Buscador de canales en vivo (regla de Sergio, 2026-12-01):
+     los resultados salen SOLO de canales estables (nota >= 600;
+     sin nota = 700, entran). Primero los NO convertidos (los del
+     conjunto de directos) por estabilidad de mayor a menor;
+     solo si NO hay ningún resultado entre los no convertidos se
+     pasa a los convertidos, también por estabilidad de mayor a
+     menor. Si el feed de directos no cargó (set null), una sola
+     bolsa ordenada por estabilidad descendente. Los empates
+     conservan el orden relativo que ya traía la lista. chFn
+     saca el canal de cada elemento (en los resultados por
+     programa el elemento es una pareja {ch, title}). */
+  function stableSearchOrderBy(list, set, idFn, chFn){
+    var stable = list.map(function(x, i){ return { x: x, i: i }; })
+      .filter(function(o){ return stabScore(chFn(o.x)) >= 600; });
+    var byStab = function(p, q){
+      return (stabScore(chFn(q.x)) - stabScore(chFn(p.x))) || (p.i - q.i);
+    };
+    if(!set) return stable.sort(byStab).map(function(o){ return o.x; });
+    var direct = stable.filter(function(o){ return set[String(idFn(o.x))]; });
+    var pick = direct.length ? direct
+      : stable.filter(function(o){ return !set[String(idFn(o.x))]; });
+    return pick.sort(byStab).map(function(o){ return o.x; });
   }
   /* Películas y series apartadas por el monitor VOD del servidor
      (peliculas-muertos.json): el título cuyo archivo no sirve no
@@ -2114,6 +2195,13 @@
       ch.isEvent = isEventChannel(ch, cn);
       ch.dailyEvent = isDailyEvent(ch, cn);
       ch.own = ch.isEvent ? "" : ownCategoryOf(ch, cn);
+      /* Barra de calidad 600 (Sergio, 2026-12-01): todo canal
+         con nota de estabilidad < 600 sale de su categoría y
+         pasa a «Extras». Sin nota vale 700 (se queda). No toca
+         a los canales de evento (ya apartados) ni a «Adultos».
+         Como las notas llegan tarde (fetchStability), ese fetch
+         reenvuelve al completarse; si ya están, aplica aquí. */
+      if(!ch.isEvent && ch.own !== "Adultos" && stabScore(ch) < 600) ch.own = "Extras";
       ch.isSpanish = isSpanishChannel(ch, cn);
     });
     var normals = master.filter(function(ch){ return !ch.isEvent && !isDeadChannel(ch); });
@@ -3511,7 +3599,7 @@
       searchHost.classList.remove("hidden");
       var query = norm(q);
       var nameList = S.live.master.filter(function(ch){ return !isDeadChannel(ch) && norm(ch.name).indexOf(query) >= 0; });
-      nameList = directStableFirstBy(nameList, directLiveSet, function(ch){ return ch.streamId; }, function(ch){ return ch; });
+      nameList = stableSearchOrderBy(nameList, directLiveSet, function(ch){ return ch.streamId; }, function(ch){ return ch; });
       renderLiveResults(nameList, [], query.length >= 2);
       window.scrollTo(0, 0);
       if(query.length < 2) return;
@@ -3526,7 +3614,7 @@
           var t = guideNowTitle(ch.name);
           if(t && norm(t).indexOf(query) >= 0) progList.push({ ch: ch, title: t });
         });
-        renderLiveResults(nameList, directStableFirstBy(progList, directLiveSet, function(p){ return p.ch.streamId; }, function(p){ return p.ch; }), false);
+        renderLiveResults(nameList, stableSearchOrderBy(progList, directLiveSet, function(p){ return p.ch.streamId; }, function(p){ return p.ch; }), false);
       });
     }
     $("btn-live-search").addEventListener("click", runLiveSearch);
@@ -3567,8 +3655,8 @@
       }));
     }
     // 4) Filas por la estructura: grupos fijos de TAXONOMY,
-    // países en orden alfabético («Otros países» cierra el
-    // bloque) y «Adultos» al final de todo.
+    // grupos regionales en orden alfabético, «Extras» como
+    // penúltima y «Adultos» al final de todo.
     var byOwn = {};
     S.live.normals.forEach(function(ch){
       var b = ch.own || "Variedades";
@@ -3579,14 +3667,14 @@
     Object.keys(byOwn).forEach(function(b){ byOwn[b] = spanishFirst(byOwn[b]); });
     var fixedSet = {};
     TAXONOMY.forEach(function(b){ fixedSet[b] = 1; });
-    var countries = Object.keys(byOwn).filter(function(b){ return !fixedSet[b] && b !== "Adultos"; });
+    var countries = Object.keys(byOwn).filter(function(b){ return !fixedSet[b] && b !== "Adultos" && b !== "Extras"; });
     countries.sort(function(a, b){
       if(a === "Otros países") return 1;
       if(b === "Otros países") return -1;
       var fa = foldUpper(a), fb = foldUpper(b);
       return fa < fb ? -1 : (fa > fb ? 1 : 0);
     });
-    var rowOrder = TAXONOMY.concat(countries, ["Adultos"]);
+    var rowOrder = TAXONOMY.concat(countries, ["Extras", "Adultos"]);
     rowOrder.forEach(function(bucket){
       var full = byOwn[bucket];
       if(!full || !full.length) return;

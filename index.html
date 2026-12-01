@@ -1836,6 +1836,57 @@
     var nn = clsNorm(ch.name || "");
     return SPORT_BRANDS.some(function(k){ return nn.indexOf(k) >= 0; });
   }
+  /* ¿Es un canal de DEPORTES? (la misma regla del puente,
+     sportIsSport en viva.go): categoría deportiva fija o
+     marca deportiva en el nombre, con CUALQUIER nota; los
+     de evento quedan fuera. Es la membresía de las piezas
+     2 y 3 (salto a la variante hermana y arranque por la
+     más sana, 2026-12-01). */
+  function isSportChannel(ch, catName){
+    if(ch.isEvent) return false;
+    var cn = clsNorm(catName);
+    var catSport = !(cn.indexOf("EVENT") >= 0 || cn.indexOf("PPV") >= 0 ||
+                     cn.indexOf("TEAMS") >= 0 || cn.indexOf("SOLO") >= 0) &&
+      SPORT_CAT_KEYS.some(function(k){ return cn.indexOf(k) >= 0; });
+    if(catSport) return true;
+    var nn = clsNorm(ch.name || "");
+    return SPORT_BRANDS.some(function(k){ return nn.indexOf(k) >= 0; });
+  }
+  /* La clave de familia de un canal de deportes (espejo de
+     vivaSportFamilyKey del puente): el núcleo del nombre,
+     sin el rótulo de país/región del proveedor («COL| …»,
+     «ES: …»), sin las marcas de calidad (HD/FHD/SD…) y sin
+     la enumeración de opción («OPC 1» y «OPC 2» son la
+     misma familia). Los números que forman parte del
+     nombre (ESPN 2, ESPN 3) se conservan: son canales
+     distintos, no variantes. */
+  function sportFamilyKey(name){
+    var raw = (name || "").trim();
+    var i = raw.indexOf("|");
+    if(i > 0 && i <= 20) raw = raw.slice(i + 1).trim();
+    else {
+      var j = raw.indexOf(":");
+      if(j > 0 && j <= 12) raw = raw.slice(j + 1).trim();
+    }
+    var toks = clsNorm(raw).split(" ").filter(function(t){ return t !== ""; });
+    var out = [], skipNum = false;
+    for(var k = 0; k < toks.length; k++){
+      var t = toks[k];
+      if(skipNum && /^\d+$/.test(t)){ skipNum = false; continue; }
+      skipNum = false;
+      if(k === 0 && toks.length > 1 && /^\d+$/.test(t) && t.length <= 3) continue;
+      if(t === "HD" || t === "FHD" || t === "SD" || t === "UHD" || t === "4K" ||
+         t === "HEVC" || t === "H264" || t === "H265") continue;
+      if(t === "OPC" || t === "OP" || t === "OPTION" || t === "OPCION"){ skipNum = true; continue; }
+      out.push(t);
+    }
+    return out.join("");
+  }
+  function sportSameFamily(a, b){
+    if(!a || !b || !a.isSport || !b.isSport) return false;
+    var ka = sportFamilyKey(a.name), kb = sportFamilyKey(b.name);
+    return ka !== "" && ka === kb;
+  }
   function isDailyEvent(ch, catName){
     return isCartelera(ch.name) || clsNorm(catName) === "DEPORTES DIARIOS VIP";
   }
@@ -2261,6 +2312,7 @@
     master.forEach(function(ch){
       var cn = catName[String(ch.categoryId)] || "";
       ch.isEvent = isEventChannel(ch, cn);
+      ch.isSport = isSportChannel(ch, cn);
       ch.sportUnstable = isUnstableSport(ch, cn);
       ch.dailyEvent = isDailyEvent(ch, cn);
       ch.own = ch.isEvent ? "" : ownCategoryOf(ch, cn);
@@ -2593,6 +2645,44 @@
   function tryEventHop(){
     if(S.demo || P.kind !== "live" || !P.channel || !P.eventRow) return false;
     var vars = evVariantsOf(P.channel);
+    for(var i = 0; i < vars.length; i++){
+      var nx = vars[i];
+      if(P.hopTried && P.hopTried[String(nx.streamId)]) continue;
+      if(isDeadChannel(nx)) continue;
+      playLiveChannel(nx);
+      try{
+        if(window.RagerAlbertPanel && RagerAlbertPanel.hopTo)
+          RagerAlbertPanel.hopTo(String(nx.streamId), nx.name);
+      }catch(e){}
+      return true;
+    }
+    return false;
+  }
+  /* SALTO A LA VARIANTE HERMANA EN DEPORTES (pieza 2 de
+     Sergio, 2026-12-01; espejo del salto de eventos):
+     agotadas TODAS las vías del canal en reproducción, si
+     es un canal de deportes (cualquier nota, fuera los de
+     eventos) y queda una variante hermana de su familia
+     sin probar, se salta SOLO a la siguiente, de la más
+     sana a la menos, sin mostrar el aviso de error. La
+     sesión de voto de Albert, si la hay, sigue a la señal
+     nueva por su gancho hopTo. Solo cuando se agotan las
+     variantes sale el aviso de siempre. En el puente, la
+     misma familia manda el arranque por la variante más
+     sana y el salto a mitad de sesión. */
+  function sportVariantsOf(ch){
+    if(!S.live || !S.live.master) return [];
+    var key = sportFamilyKey(ch.name);
+    if(!key) return [];
+    return S.live.master.filter(function(x){
+      return String(x.streamId) !== String(ch.streamId) && x.isSport && !x.isEvent &&
+             sportFamilyKey(x.name) === key;
+    }).sort(function(a, b){ return stabScore(b) - stabScore(a); });
+  }
+  function trySportHop(){
+    if(S.demo || P.kind !== "live" || !P.channel || P.eventRow) return false;
+    if(!P.channel.isSport) return false;
+    var vars = sportVariantsOf(P.channel);
     for(var i = 0; i < vars.length; i++){
       var nx = vars[i];
       if(P.hopTried && P.hopTried[String(nx.streamId)]) continue;
@@ -5041,6 +5131,9 @@
       // es de «Eventos del día» y queda una hermana sin probar,
       // se salta a ella en silencio en vez de mostrar el aviso.
       if(P.kind === "live" && tryEventHop()) return;
+      // SALTO DE VARIANTE EN DEPORTES (pieza 2, 2026-12-01):
+      // lo mismo para un canal de deportes con hermanas.
+      if(P.kind === "live" && trySportHop()) return;
       // Diagnóstico (2026-11-04): se añade el código de error real del
       // navegador al aviso, para saber POR QUÉ rechaza la señal en vez
       // de adivinar (4=fuente no soportada, 3=decodificación, 2=red).
@@ -5406,11 +5499,14 @@
     // se conserva al saltar dentro del mismo evento (el
     // salto automático y el zapeo entre hermanas) y se
     // reinicia al cambiar de evento o de contenido.
+    // Piezas 2 y 3 de Deportes (2026-12-01): el registro
+    // también se conserva al saltar dentro de la misma
+    // familia de deportes, para no reprobar hermanas.
     P.eventRow = isEventRowChannel(ch);
     // Deporte inestable (<600, sin eventos): colchón de 50 s
     // también en Rager (orden de Sergio, 2026-12-01).
     P.sportRow = !!ch.sportUnstable;
-    if(!(prevLiveCh && evSameEvent(prevLiveCh, ch))) P.hopTried = {};
+    if(!(prevLiveCh && (evSameEvent(prevLiveCh, ch) || sportSameFamily(prevLiveCh, ch)))) P.hopTried = {};
     if(!P.hopTried) P.hopTried = {};
     P.hopTried[String(ch.streamId)] = 1;
     pushRecent("live", { sid: ch.streamId, ts: Date.now() }, function(e){ return String(e.sid); });

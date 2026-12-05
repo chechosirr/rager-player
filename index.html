@@ -2295,6 +2295,7 @@
       var master = assignNumbersPersisted(cats, channels);
       S.live = wrapLive(cats, channels, master);
       fetchDailyEvents();
+      fetchEventosScores();
       fetchDeadChannels();
       fetchStability();
       fetchDeadVod();
@@ -2338,6 +2339,7 @@
     if(!S.live) return out;
     S.live.master.forEach(function(ch){
       if(isDeadChannel(ch)) return;
+      if(isEvApartado(ch)) return;
       // Desde la orden de Sergio del 2026-11-30 la sección es
       // SOLO de canales de eventos: el «ESPN Deportes siempre»
       // del 2026-11-21 quedó derogado — los ESPN Deportes son
@@ -2566,6 +2568,7 @@
   function isEventRowChannel(ch){
     if(!ch) return false;
     if(!ch.isEvent) return false;
+    if(isEvApartado(ch)) return false;
     return !!(ch.dailyEvent || (S.live && S.live.probedIds && S.live.probedIds[String(ch.streamId)]));
   }
   /* Parseo ANCHO del duelo, solo para agrupar variantes:
@@ -2720,6 +2723,29 @@
         // como con los apartados y la estabilidad: si no, los
         // canales con señal de hoy entrarían solo al re-render
         // siguiente y la fila saldría incompleta al abrir.
+        if(S.section === "live" && !S.searchActive) renderLiveRows();
+      }
+    }).catch(function(){});
+  }
+  /* Apartados de EVENTOS por su propia puntuación (orden de
+     Sergio, 2026-12-05): el servidor mide los canales de
+     eventos cada 2 horas SOLO con las sondas de las últimas
+     6 horas (el proveedor los cambia a diario y el historial
+     de 30 días no les sirve) y publica en eventos-scores.json
+     los que quedan por debajo de 600. Esos salen de la fila
+     «Eventos del día» hasta que recuperen ≥600. Sin archivo
+     o sin red, no se aparta nada. */
+  var evApartSet = null;
+  function isEvApartado(ch){
+    return !!(evApartSet && evApartSet[String(ch.streamId)]);
+  }
+  function fetchEventosScores(){
+    if(S.demo) return;
+    fetch(SERVER + "/eventos-scores.json").then(function(r){ return r.json(); }).then(function(j){
+      if(j && Array.isArray(j.apartados)){
+        var set = {};
+        j.apartados.forEach(function(id){ set[String(id)] = 1; });
+        evApartSet = set;
         if(S.section === "live" && !S.searchActive) renderLiveRows();
       }
     }).catch(function(){});

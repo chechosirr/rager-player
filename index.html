@@ -4758,8 +4758,9 @@
     // y un atasco se nota en seguida si el colchón es corto.
     // En Safari el motor es el del sistema y no hay nada que
     // ajustar aquí. Al salir de flotante vuelve el colchón de
-    // siempre (30 s).
-    if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : ((P.kind === "live" && (P.eventRow || P.sportRow)) ? 50 : 30); }catch(e){} }
+    // siempre (50 s en vivo desde el colchón parejo del
+    // 2026-12-05; 30 s en el resto).
+    if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : (P.kind === "live" ? 50 : 30); }catch(e){} }
   }
   function togglePip(){
     var v = videoEl();
@@ -5220,10 +5221,13 @@
       // en Rager; el resto de canales, con su colchón de
       // siempre (30 s de objetivo, por encima de los 15 s
       // de base que pidió Sergio ese mismo día).
+      // COLCHÓN PAREJO (orden de Sergio, 2026-12-05): los
+      // 50 s valen ya para TODO canal en vivo, sin
+      // distinción — la configuración de abajo es la misma
+      // que llevaban los eventos para cualquier canal.
       var evBuf = (P.kind === "live" && (P.eventRow || P.sportRow));
       var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0 } : { maxBufferLength: 30, startPosition: 0 })
-        : (P.kind === "live" ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 }
-                                    : { maxBufferLength: 30, liveSyncDurationCount: 1, liveMaxLatencyDurationCount: 3, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 })
+        : (P.kind === "live" ? { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 }
                              : { maxBufferLength: 30 });
       hls = new Hls(hlsCfg);
       var myHls = hls;

@@ -2372,17 +2372,30 @@
      Barcelona SC no cuenta como Barça, ni en la variante
      que lo nombra sin el «SC» si otro canal del día trae el
      mismo partido como Barcelona SC (detección de Albert:
-     evIsMB / evIsMadrid / evIsBarca). Los portadores de la
-     UEFA («EVENTOS DISNEY+», «EVENTOS FOX-ONE») cuentan
-     como Champions también por el nombre. El orden final
+     evIsMB / evIsMadrid / evIsBarca). Desde el 2026-12-05
+     el peldaño de Champions es SOLO UEFA: los portadores
+     («EVENTOS DISNEY+», «EVENTOS FOX-ONE») ya NO cuentan
+     por el nombre, y cualquier marca de otra confederación
+     (CAF, AFC, OFC, CONCACAF) veta el peldaño. El orden final
      es eventPriorityOf: peldaño*1000 + (sin peldaño, la
      prioridad anterior); dentro de cada peldaño desempatan
      la estabilidad y el orden de la lista. */
   // «Championship» NO es «Champions» (orden de Sergio,
   // 2026-12-01): el peldaño de Champions exige «Champions
-  // League», «Liga de Campeones» o «UCL»; los portadores de
-  // la UEFA cuentan como Champions también por el nombre.
-  var EV_RE_CHAMPIONS = /CHAMPIONS LEAGUE|LIGA DE CAMPEONES|EVENTOS DISNEY|EVENTOS FOX ONE|\bUCL\b/;
+  // League», «Liga de Campeones» o «UCL». Y desde el
+  // 2026-12-05 el peldaño es SOLO de la UEFA Champions
+  // League de fútbol (Sergio: «sé bien estricto»): vetan
+  // cualquier marca de confederación no UEFA (CAF, AFC,
+  // OFC, CONCACAF) y cualquier marca de otro deporte, y
+  // las marcas de portador «EVENTOS DISNEY» / «EVENTOS
+  // FOX ONE» salieron del regex. La Concachampions baja
+  // al peldaño latinoamericano (EV_RE_LATAM).
+  var EV_RE_CHAMPIONS = /CHAMPIONS LEAGUE|LIGA DE CAMPEONES|\bUCL\b/;
+  var EV_RE_CONFED_NO_UEFA = /\bCAF\b|\bAFC\b|\bOFC\b|CONCACAF/;
+  var EV_RE_OTRO_DEPORTE = /HOCKEY|\bNHL\b|\bCHL\b|VOLEIBOL|VOLLEYBALL|\bCEV\b|BALONMANO|HANDBALL|\bEHF\b|\bRUGBY\b|CRICKET|FUTSAL|BALONCESTO|BASKETBALL|BEISBOL|BASEBALL|TENIS|TENNIS|STRONGMAN/;
+  function evIsChampions(both){
+    return EV_RE_CHAMPIONS.test(both) && !EV_RE_OTRO_DEPORTE.test(both) && !EV_RE_CONFED_NO_UEFA.test(both);
+  }
   var EV_RE_MADRID = /\bREAL MADRID\b/;
   var EV_RE_MADRID_GEN = /\bMADRID\b/;
   var EV_RE_ATLETI = /ATLETICO/;
@@ -2397,7 +2410,7 @@
   var EV_RE_LIGUE1 = /LIGUE 1/;
   var EV_RE_PRIMEIRA = /PRIMEIRA|LIGA PORTUGAL/;
   var EV_RE_EREDIVISIE = /EREDIVISIE/;
-  var EV_RE_LATAM = /LIGA MX|BRASILEIRAO|BRASILEIRA|LIGA ARGENTINA|LIGA PROFESIONAL|DIMAYOR|BETPLAY|LIGAPRO|LIGA PRO|CAMPEONATO URUGUAYO|LIGA PERUANA|LIGA 1 PERU/;
+  var EV_RE_LATAM = /CONCACAF CHAMPIONS CUP|CONCACAF CHAMPIONS LEAGUE|CONCACAF W CHAMPIONS CUP|LIGA MX|BRASILEIRAO|BRASILEIRA|LIGA ARGENTINA|LIGA PROFESIONAL|DIMAYOR|BETPLAY|LIGAPRO|LIGA PRO|CAMPEONATO URUGUAYO|LIGA PERUANA|LIGA 1 PERU/;
   var EV_RE_UFC = /\bUFC\b/;
   var EV_RE_BOXEO = /\bBOXEO\b|\bBOX\b/;
   var EV_RE_MISSU = /MISS UNIVERSO|MISS UNIVERSE/;
@@ -2414,7 +2427,7 @@
   }
   function eventPriority(name, catName){
     var nk = evKey(name), both = nk + " " + evKey(catName);
-    var champions = EV_RE_CHAMPIONS.test(both);
+    var champions = evIsChampions(both);
     var madrid = EV_RE_MADRID.test(nk) ||
       (EV_RE_MADRID_GEN.test(nk) && !EV_RE_ATLETI.test(nk));
     var barca = EV_RE_BARCA.test(nk);
@@ -2512,7 +2525,7 @@
     var nk = evKey(name), both = nk + " " + evKey(catName);
     if(evIsMadrid(name)) return 13;
     if(evIsBarca(name, scRivals)) return 12;
-    if(EV_RE_CHAMPIONS.test(both)) return 11;
+    if(evIsChampions(both)) return 11;
     if(EV_RE_LALIGA.test(both)) return 10;
     if(EV_RE_PREMIER.test(both)) return 9;
     if(EV_RE_BUNDESLIGA.test(both)) return 8;

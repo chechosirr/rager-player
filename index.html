@@ -2374,7 +2374,11 @@
      Barcelona SC no cuenta como Barça, ni en la variante
      que lo nombra sin el «SC» si otro canal del día trae el
      mismo partido como Barcelona SC (detección de Albert:
-     evIsMB / evIsMadrid / evIsBarca). Desde el 2026-12-05
+     evIsMB / evIsMadrid / evIsBarca); y desde el 2026-12-06
+     tampoco si el nombre trae contexto de Ecuador («ECUADOR»,
+     la Liga Pro o un club ecuatoriano conocido: EV_RE_ECUADOR)
+     — esos partidos caen en el peldaño latinoamericano.
+     Desde el 2026-12-05
      el peldaño de Champions es SOLO UEFA: los portadores
      («EVENTOS DISNEY+», «EVENTOS FOX-ONE») ya NO cuentan
      por el nombre, y cualquier marca de otra confederación
@@ -2403,6 +2407,9 @@
   var EV_RE_ATLETI = /ATLETICO/;
   var EV_RE_BARCA = /BARCELONA|\bBARCA\b/;
   var EV_RE_BARCA_SC = /\bBARCELONA SC\b/;
+  // Contexto ecuatoriano (2026-12-06): si el nombre lo trae,
+  // el «Barcelona» del duelo es el SC de Guayaquil, no el Barça.
+  var EV_RE_ECUADOR = /ECUADOR|LIGAPRO|LIGA PRO|\bMACARA\b|EMELEC|LIGA DE QUITO|\bLDU\b|INDEPENDIENTE DEL VALLE|AUCAS|\bDELFIN\b|TECNICO UNIVERSITARIO|MUSHUC RUNA|ORENSE|EL NACIONAL|DEPORTIVO CUENCA|\bMANTA\b|GUAYAQUIL CITY|9 DE OCTUBRE|CUMBAYA|IMBABURA|VINOTINTO/;
   var EV_VS_RE = /\s+VS\.?\s+/i;
   var EV_C_PREFIX_RE = /^(NHL|NBA|MLS SOCCER|MLS|UFC|NFL|TENIS)\s*\d*\s*:\s*(.+?)\s*\(/i;
   var EV_TIME_PREFIX_RE = /^\d{1,2}:\d{2}\s*(AM|PM)?\s+/i;
@@ -2412,7 +2419,7 @@
   var EV_RE_LIGUE1 = /LIGUE 1/;
   var EV_RE_PRIMEIRA = /PRIMEIRA|LIGA PORTUGAL/;
   var EV_RE_EREDIVISIE = /EREDIVISIE/;
-  var EV_RE_LATAM = /CONCACAF CHAMPIONS CUP|CONCACAF CHAMPIONS LEAGUE|CONCACAF W CHAMPIONS CUP|LIGA MX|BRASILEIRAO|BRASILEIRA|LIGA ARGENTINA|LIGA PROFESIONAL|DIMAYOR|BETPLAY|LIGAPRO|LIGA PRO|CAMPEONATO URUGUAYO|LIGA PERUANA|LIGA 1 PERU/;
+  var EV_RE_LATAM = /CONCACAF CHAMPIONS CUP|CONCACAF CHAMPIONS LEAGUE|CONCACAF W CHAMPIONS CUP|LIGA MX|BRASILEIRAO|BRASILEIRA|LIGA ARGENTINA|LIGA PROFESIONAL|DIMAYOR|BETPLAY|LIGAPRO|LIGA PRO|CAMPEONATO URUGUAYO|LIGA PERUANA|LIGA 1 PERU|BARCELONA SC|ECUADOR/;
   var EV_RE_UFC = /\bUFC\b/;
   var EV_RE_BOXEO = /\bBOXEO\b|\bBOX\b/;
   var EV_RE_MISSU = /MISS UNIVERSO|MISS UNIVERSE/;
@@ -2432,7 +2439,7 @@
     var champions = evIsChampions(both);
     var madrid = EV_RE_MADRID.test(nk) ||
       (EV_RE_MADRID_GEN.test(nk) && !EV_RE_ATLETI.test(nk));
-    var barca = EV_RE_BARCA.test(nk);
+    var barca = EV_RE_BARCA.test(nk) && !EV_RE_BARCA_SC.test(nk) && !EV_RE_ECUADOR.test(nk);
     var futbol = champions || EV_RE_FUTBOL.test(both);
     if(champions && (madrid || barca)) return 110;
     if(champions) return 105;
@@ -2493,7 +2500,7 @@
     var madrid = EV_RE_MADRID.test(nk) ||
       (EV_RE_MADRID_GEN.test(nk) && !EV_RE_ATLETI.test(nk));
     if(madrid) return true;
-    if(!EV_RE_BARCA.test(nk) || EV_RE_BARCA_SC.test(nk)) return false;
+    if(!EV_RE_BARCA.test(nk) || EV_RE_BARCA_SC.test(nk) || EV_RE_ECUADOR.test(nk)) return false;
     var sd = evSides(name);
     if(sd){
       for(var i = 0; i < 2; i++){
@@ -2509,7 +2516,7 @@
   }
   function evIsBarca(name, scRivals){
     var nk = evKey(name);
-    if(!EV_RE_BARCA.test(nk) || EV_RE_BARCA_SC.test(nk)) return false;
+    if(!EV_RE_BARCA.test(nk) || EV_RE_BARCA_SC.test(nk) || EV_RE_ECUADOR.test(nk)) return false;
     var sd = evSides(name);
     if(sd){
       for(var i = 0; i < 2; i++){

@@ -2423,6 +2423,13 @@
   var EV_RE_UFC = /\bUFC\b/;
   var EV_RE_BOXEO = /\bBOXEO\b|\bBOX\b/;
   var EV_RE_MISSU = /MISS UNIVERSO|MISS UNIVERSE/;
+  // Baloncesto y categorías menores/juveniles (orden de
+  // Sergio, 2026-12-08): NO toman ningún peldaño — ver
+  // evIsBasketOrYouth.
+  var EV_RE_BASKET = /ENDESA|\bACB\b|BASKET|BASQUET|BALONCESTO|EUROLEAGUE|EUROLIGA|\bNBA\b|\bWNBA\b|\bLIGA U\b/;
+  var EV_RE_MENORES = /\bU(?:17|18|19|20|21|23)\b|\bSUB[ -]?(?:17|18|19|20|21|23)\b|JUVENIL|\bYOUTH\b/;
+  var EV_RE_EDAD = /\bU(?:17|18|19|20|21|23)\b|\bYOUTH\b/;
+  var EV_RE_JUNIOR = /\bJUNIOR\b/;
   var EV_RE_PELEA = /\bUFC\b|\bBOXEO\b|\bBOX\b|\bMMA\b|BKFC/;
   var EV_RE_LIGAS_GRANDES = /LALIGA|LA LIGA|PREMIER LEAGUE|BUNDESLIGA|SERIE A|LIGUE 1|LIGA MX|\bMLS\b|EREDIVISIE|LIBERTADORES|SUDAMERICANA|EUROPA LEAGUE|CONFERENCE LEAGUE|COPA DEL REY|FA CUP|DFB POKAL|MUNDIAL|ELIMINATORIAS|EUROCOPA/;
   var EV_RE_FUTBOL = /SOCCER|\bFUTBOL\b|LALIGA|LA LIGA|PREMIER LEAGUE|BUNDESLIGA|SERIE A|SERIE B|LIGUE 1|LIGA MX|DIMAYOR|\bMLS\b|MUNDIAL|LIBERTADORES|SUDAMERICANA|EREDIVISIE|COPA DEL REY|COPA DE PORTUGAL|\bCOPA\b|EUROPA LEAGUE|CONFERENCE LEAGUE|LEAGUE ONE|LEAGUE TWO|LIGA SAUDI|LIGAPRO|LIGA PRO|PRIMERA DIVISION|PRIMERA NACIONAL|FA CUP|DFB POKAL|ELIMINATORIAS|EUROCOPA/;
@@ -2525,13 +2532,30 @@
     }
     return true;
   }
+  // ¿Baloncesto o categoría menor/juvenil? (Orden de
+  // Sergio, 2026-12-08, con foto: la Liga Endesa de
+  // baloncesto encabezaba la fila como si fuera el Madrid
+  // de fútbol y un «Barcelona U19» iba 4º.) Esos partidos
+  // NO toman ningún peldaño: caen al bloque sin peldaño,
+  // después de Miss Universo, conservando su orden
+  // relativo. El fútbol femenino senior no se toca.
+  // «JUNIOR» solo cuenta como marca de edad si acompaña a
+  // un U## o a «YOUTH» («Boca Juniors» y el Junior de
+  // Barranquilla son equipos senior).
+  function evIsBasketOrYouth(both){
+    if(EV_RE_BASKET.test(both) || EV_RE_MENORES.test(both)) return true;
+    return EV_RE_JUNIOR.test(both) && EV_RE_EDAD.test(both);
+  }
   // Peldaño de la escalera nueva (2026-11-29): 13 Madrid,
   // 12 Barça, 11 Champions, 10 LaLiga, 9 Premier, 8
   // Bundesliga, 7 Ligue 1, 6 portuguesa, 5 Eredivisie, 4
   // latinoamericanas, 3 UFC, 2 boxeo, 1 Miss Universo;
   // 0 si el evento no encaja en ningún peldaño.
+  // Baloncesto y menores/juveniles: siempre 0 (guarda
+  // previa, orden de Sergio 2026-12-08).
   function eventStep(name, catName, scRivals){
     var nk = evKey(name), both = nk + " " + evKey(catName);
+    if(evIsBasketOrYouth(both)) return 0;
     if(evIsMadrid(name)) return 13;
     if(evIsBarca(name, scRivals)) return 12;
     if(evIsChampions(both)) return 11;

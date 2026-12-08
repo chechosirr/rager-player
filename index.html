@@ -2296,6 +2296,7 @@
       S.live = wrapLive(cats, channels, master);
       fetchDailyEvents();
       fetchEventosScores();
+      fetchEventosConfirmados();
       fetchDeadChannels();
       fetchStability();
       fetchDeadVod();
@@ -2574,6 +2575,9 @@
   function eventPriorityOf(ch, scRivals){
     var cn = (S.live && S.live.catName) ? (S.live.catName[String(ch.categoryId)] || "") : "";
     var step = eventStep(ch.name, cn, scRivals);
+    // Confirmación de cartelera real (2026-12-08): sin
+    // partido real hoy, no hay peldaño.
+    if(step && !evConfirmado(ch.name, cn, step)) step = 0;
     // Sin peldaño: manda la prioridad de la escalera
     // anterior, para que el bloque «resto» conserve entre
     // sí el orden relativo de siempre.
@@ -2780,6 +2784,64 @@
         if(S.section === "live" && !S.searchActive) renderLiveRows();
       }
     }).catch(function(){});
+  }
+  /* Confirmación contra la cartelera REAL del día (orden
+     de Sergio, 2026-12-08): «esos canales pasan juegos de
+     la escalera pero son viejos». Un peldaño de fútbol solo
+     se concede si el partido que nombra el canal (los dos
+     equipos) está en la cartelera real de hoy de su
+     competición (eventos-confirmados.json, que el servidor
+     refresca cada 2 horas). Sin confirmación, el canal cae
+     al bloque sin peldaño (no desaparece). Fail-open: sin
+     archivo utilizable o con más de 3 horas, no se exige
+     confirmación; tampoco si la fuente de la competición
+     concreta falló. UFC se confirma por presencia de
+     evento en ESPN; boxeo y Miss Universo, por nombre. */
+  var evConf = null;
+  var EV_CONF_COMPS = { 11: ["ucl", "uwcl"], 10: ["laliga"], 9: ["premier"], 8: ["bundesliga"], 7: ["ligue1"], 6: ["primeira"], 5: ["eredivisie"], 4: ["ligamx", "argentina", "brasileirao", "colombia", "concacaf"] };
+  function fetchEventosConfirmados(){
+    if(S.demo) return;
+    fetch(SERVER + "/eventos-confirmados.json").then(function(r){ return r.json(); }).then(function(j){
+      if(j && j.valido && j.generado){
+        var age = (Date.now() - Date.parse(j.generado)) / 1000;
+        if(age <= 3 * 3600){
+          evConf = j;
+          if(S.section === "live" && !S.searchActive) renderLiveRows();
+        }
+      }
+    }).catch(function(){});
+  }
+  function evConfirmado(name, catName, step){
+    if(!step || step === 1 || step === 2) return true;
+    if(!evConf) return true;
+    var fuentes = evConf.fuentes || {};
+    if(step === 3){
+      if(!fuentes.ufc || !fuentes.ufc.ok) return true;
+      return !!evConf.ufc_hoy;
+    }
+    var comps, i;
+    if(step === 13 || step === 12){
+      var setC = {};
+      (evConf.partidos || []).forEach(function(p){ setC[p.comp] = 1; });
+      Object.keys(fuentes).forEach(function(c){ if(fuentes[c] && fuentes[c].ok && c !== "ufc") setC[c] = 1; });
+      comps = Object.keys(setC);
+    } else {
+      comps = EV_CONF_COMPS[step] || [];
+    }
+    var anyOk = false;
+    for(i = 0; i < comps.length; i++){ if(fuentes[comps[i]] && fuentes[comps[i]].ok) anyOk = true; }
+    if(!anyOk) return true;
+    var both = " " + evKey(name) + " " + evKey(catName) + " ";
+    var found = false;
+    (evConf.partidos || []).forEach(function(p){
+      if(found) return;
+      if(comps.indexOf(p.comp) < 0) return;
+      if(!fuentes[p.comp] || !fuentes[p.comp].ok) return;
+      var a = (p.clavesA || []).some(function(x){ return both.indexOf(" " + x + " ") >= 0; });
+      var b = (p.clavesB || []).some(function(x){ return both.indexOf(" " + x + " ") >= 0; });
+      if(a && b) found = true;
+    });
+    return found;
   }
   function loadMoviesData(){
     if(S.movies) return Promise.resolve(S.movies);

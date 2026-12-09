@@ -4852,8 +4852,10 @@
     // En Safari el motor es el del sistema y no hay nada que
     // ajustar aquí. Al salir de flotante vuelve el colchón de
     // siempre (50 s en vivo desde el colchón parejo del
-    // 2026-12-05; 30 s en el resto).
-    if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : (P.kind === "live" ? 50 : 30); }catch(e){} }
+    // 2026-12-05 — 90 s si la señal en vivo es una
+    // convertida liveremux, orden del 2026-12-09 —; 30 s
+    // en el resto).
+    if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : (P.kind === "live" ? ((P.srcUrl && P.srcUrl.indexOf("/liveremux/") >= 0) ? 90 : 50) : 30); }catch(e){} }
   }
   function togglePip(){
     var v = videoEl();
@@ -5349,7 +5351,15 @@
       // 50 s valen ya para TODO canal en vivo, sin
       // distinción — la configuración de abajo es la misma
       // que llevaban los eventos para cualquier canal.
+      // COLCHÓN DE 90 SOLO EN CONVERTIDAS (orden de Sergio,
+      // 2026-12-09): la ventana del puente para las
+      // conversiones en vivo (liveremux) pasó de 50 a 90 s,
+      // y el objetivo de colchón de esas rutas sube aquí a
+      // 90 (con permiso hasta 150); las DIRECTAS conservan
+      // su objetivo de 50/90 de siempre y las rutas /remux/
+      // (VOD) no se tocan.
       var evBuf = (P.kind === "live" && (P.eventRow || P.sportRow));
+      var isLiveRemux = url.indexOf("/liveremux/") >= 0;
       // capLevelToPlayerSize: el nivel automático no supera lo
       // que la caja muestra (al crecer en horizontal no salta a
       // un nivel más pesado del que la pantalla necesita), y en
@@ -5358,7 +5368,8 @@
       // Encima, en teléfonos applyPhoneLevelCap pone el techo
       // duro de 720p/~4,5 Mb/s (ver su comentario).
       var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0, capLevelToPlayerSize: true } : { maxBufferLength: 30, capLevelToPlayerSize: true })
-        : (P.kind === "live" ? { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true }
+        : (P.kind === "live" ? (isLiveRemux ? { maxBufferLength: 90, maxMaxBufferLength: 150, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true }
+                                          : { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true })
                              : { maxBufferLength: 30, capLevelToPlayerSize: true });
       hls = new Hls(hlsCfg);
       var myHls = hls;

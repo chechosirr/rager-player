@@ -5112,7 +5112,38 @@
     $("vb-exitfs").addEventListener("click", function(){ exitHorizontal(); syncFsButtons(); showVodBar(); });
     document.addEventListener("fullscreenchange", syncFsButtons);
     document.addEventListener("webkitfullscreenchange", syncFsButtons);
+    // Pantalla completa NATIVA del video en iPhone (ver
+    // enterHorizontal): avisa al entrar y al salir para que
+    // P.nativeFs y los botones queden en su sitio.
+    v.addEventListener("webkitbeginfullscreen", function(){ P.nativeFs = true; });
+    v.addEventListener("webkitendfullscreen", function(){ P.nativeFs = false; syncFsButtons(); });
     syncMute(); syncFsButtons();
+  }
+  /* Teléfono de pantalla pequeña (no tableta ni TV/escritorio):
+     el lado corto de la pantalla física en píxeles CSS. */
+  function isPhoneScreen(){
+    try{
+      var shortSide = Math.min(screen.width || 9999, screen.height || 9999);
+      var coarse = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+      return coarse && shortSide <= 500;
+    }catch(e){ return false; }
+  }
+  /* Techo de nivel para teléfonos (hls.js): si la lista trae
+     varias calidades, en un teléfono no se pasa de 720p ni de
+     ~4,5 Mb/s aunque la caja crezca en horizontal — a ese tamaño
+     de pantalla no se aprecia más, y el nivel alto es el que se
+     traba al girar (reporte de Sergio, 2026-12-09). En pantallas
+     grandes no se toca nada. Las señales de hoy son de una sola
+     calidad, así que el techo solo actúa si el origen trae
+     escalera de calidades. */
+  function applyPhoneLevelCap(h){
+    if(!h || !isPhoneScreen() || !h.levels || !h.levels.length) return;
+    var cap = 0;
+    for(var i = 0; i < h.levels.length; i++){
+      var L = h.levels[i];
+      if((!L.height || L.height <= 720) && (!L.bitrate || L.bitrate <= 4500000)) cap = i;
+    }
+    try{ h.autoLevelCapping = cap; }catch(e){}
   }
   function attachSource(url, altUrl){
     var v = videoEl();
@@ -5319,9 +5350,16 @@
       // distinción — la configuración de abajo es la misma
       // que llevaban los eventos para cualquier canal.
       var evBuf = (P.kind === "live" && (P.eventRow || P.sportRow));
-      var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0 } : { maxBufferLength: 30, startPosition: 0 })
-        : (P.kind === "live" ? { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000 }
-                             : { maxBufferLength: 30 });
+      // capLevelToPlayerSize: el nivel automático no supera lo
+      // que la caja muestra (al crecer en horizontal no salta a
+      // un nivel más pesado del que la pantalla necesita), y en
+      // vivo la estimación de ancho de banda va con margen
+      // (abrBandWidthFactor 0,85) para no oscilar de nivel.
+      // Encima, en teléfonos applyPhoneLevelCap pone el techo
+      // duro de 720p/~4,5 Mb/s (ver su comentario).
+      var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0, capLevelToPlayerSize: true } : { maxBufferLength: 30, capLevelToPlayerSize: true })
+        : (P.kind === "live" ? { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true }
+                             : { maxBufferLength: 30, capLevelToPlayerSize: true });
       hls = new Hls(hlsCfg);
       var myHls = hls;
       hls.loadSource(url);
@@ -5329,7 +5367,7 @@
       // Guarda de instancia: si esta instancia ya fue desmontada
       // (cambio de ruta o de canal), sus avisos tardíos no pueden
       // arrancar ni tumbar la reproducción que la sustituyó.
-      hls.on(Hls.Events.MANIFEST_PARSED, function(){ if(hls !== myHls || P.attachSeq !== mySeq) return; tryResume(); P.metaReady = true; updateVodBar(); v.play().catch(function(){}); });
+      hls.on(Hls.Events.MANIFEST_PARSED, function(){ if(hls !== myHls || P.attachSeq !== mySeq) return; applyPhoneLevelCap(myHls); tryResume(); P.metaReady = true; updateVodBar(); v.play().catch(function(){}); });
       hls.on(Hls.Events.ERROR, function(ev, data){ if(hls !== myHls) return; if(data && data.fatal) onFatal(data.type === Hls.ErrorTypes.MEDIA_ERROR); });
     } else if(isHls && !(v.canPlayType("application/vnd.apple.mpegurl")) && !(window.Hls && Hls.isSupported())){
       // Ni HLS nativo ni la librería hls.js (que va incluida en la
@@ -5590,9 +5628,10 @@
      desaparece al tocar la pantalla (pedido de Sergio, 3-nov). */
   function inHorizontal(){
     var box = $("video-box");
-    return !!((box && box.classList.contains("force-land")) || document.fullscreenElement || document.webkitFullscreenElement);
+    return !!((box && box.classList.contains("force-land")) || document.fullscreenElement || document.webkitFullscreenElement || P.nativeFs);
   }
   function exitHorizontal(){
+    if(P.nativeFs){ var vnx = videoEl(); if(vnx && vnx.webkitExitFullscreen) vnx.webkitExitFullscreen(); P.nativeFs = false; return; }
     var box = $("video-box");
     if(box && box.classList.contains("force-land")){ exitForceLand(); return; }
     if(document.fullscreenElement || document.webkitFullscreenElement){
@@ -6299,7 +6338,23 @@
     // En CUALQUIER dispositivo: primero pantalla completa de verdad;
     // si el aparato no la ofrece o la rechaza, horizontal forzado.
     var req = box.requestFullscreen || box.webkitRequestFullscreen;
-    if (!req) { fallbackLand(); syncFsButtons(); return; }
+    if (!req) {
+      // iPhone: la CAJA no puede ir a pantalla completa, pero el
+      // VIDEO sí (webkitEnterFullscreen). La pantalla completa
+      // nativa del sistema dibuja el video por la vía rápida del
+      // hardware y en horizontal de verdad; la caja girada por
+      // CSS (force-land) obliga a componer cada fotograma ya
+      // rotado y la imagen se ve lenta/trabada (reporte de
+      // Sergio, 2026-12-09). Precio: mientras dura la pantalla
+      // completa, iOS muestra sus propios controles en vez de la
+      // barra de Rager; al salir, todo vuelve a la normalidad.
+      // Si la vía nativa falla, se cae al horizontal forzado.
+      var vfs = videoEl();
+      if (vfs && vfs.webkitEnterFullscreen) {
+        try { vfs.webkitEnterFullscreen(); P.nativeFs = true; syncFsButtons(); return; } catch(e) {}
+      }
+      fallbackLand(); syncFsButtons(); return;
+    }
     try {
       var p = req.call(box);
       if (p && p.then) p.then(lockLand).catch(fallbackLand);

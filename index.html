@@ -4585,7 +4585,11 @@
       if(kind === "live") renderLiveSection(body);
       else renderVodSection(body, kind);
       // El escaparate del panel usa las portadas de películas: se precarga en segundo plano.
-      if(!S.demo && kind === "live" && !S.movies){ loadMoviesData().catch(function(){}); }
+      // DIFERIDA (2026-12-09, diagnóstico de carga lenta): el catálogo de películas
+      // son ~10 MB de JSON (~1,5 MB en red) y su parseo en el teléfono competía con
+      // la apertura del primer canal nada más entrar a TV en vivo. Se aplaza a los
+      // 6 s de entrar; si para entonces ya se cargó, no se repite.
+      if(!S.demo && kind === "live" && !S.movies){ setTimeout(function(){ if(!S.movies) loadMoviesData().catch(function(){}); }, 6000); }
     }).catch(function(){
       body.innerHTML = '<div class="empty" style="padding-top:60px;">' + esc(MSG_BLOCKED) + "</div>";
     });

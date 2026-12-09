@@ -5147,6 +5147,38 @@
     }
     try{ h.autoLevelCapping = cap; }catch(e){}
   }
+  /* ARRANQUE CON COLCHÓN EN CONVERTIDAS (orden de Sergio,
+     2026-12-09): en las conversiones en vivo (liveremux) la
+     reproducción NO arranca en cuanto hay imagen, sino cuando
+     el búfer lleva ~15 s de señal por delante del punto de
+     reproducción: un corte del origen en los primeros segundos
+     — cuando antes el colchón aún estaba vacío y se paraba a
+     los ~10 s — queda tapado. En vivo, «15 s por delante»
+     significa sentarse ~15 s detrás del borde: por eso la
+     ruta hls.js de liveremux sube su liveSyncDurationCount a
+     8 pedazos (16 s). La vía nativa (Safari/iOS) decide su
+     propio punto de entrada: aquí se retiene el play lo que
+     se pueda, con un tope de espera para no quedarse girando
+     si el sistema no llena más. Las DIRECTAS conservan su
+     arranque inmediato de siempre. */
+  function playWithBuffer(v, url, mySeq){
+    if(!url || url.indexOf("/liveremux/") < 0){ v.play().catch(function(){}); return; }
+    var t0 = Date.now();
+    var iv = setInterval(function(){
+      if(P.attachSeq !== mySeq || !P.open){ clearInterval(iv); return; }
+      var ahead = 0;
+      try{ if(v.buffered && v.buffered.length) ahead = v.buffered.end(v.buffered.length - 1) - (v.currentTime || 0); }catch(e){}
+      if(ahead >= 15 || Date.now() - t0 > 20000){
+        clearInterval(iv);
+        if(P.attachSeq === mySeq){
+          // El reloj de «nunca arrancó» del vigía corre desde
+          // que se pulsa play de verdad, no desde la espera.
+          P.attachAt = Date.now();
+          v.play().catch(function(){});
+        }
+      }
+    }, 250);
+  }
   function attachSource(url, altUrl){
     var v = videoEl();
     // Antes de montar CUALQUIER ruta se desmonta por completo la
@@ -5368,7 +5400,7 @@
       // Encima, en teléfonos applyPhoneLevelCap pone el techo
       // duro de 720p/~4,5 Mb/s (ver su comentario).
       var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0, capLevelToPlayerSize: true } : { maxBufferLength: 30, capLevelToPlayerSize: true })
-        : (P.kind === "live" ? (isLiveRemux ? { maxBufferLength: 90, maxMaxBufferLength: 150, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true }
+        : (P.kind === "live" ? (isLiveRemux ? { maxBufferLength: 90, maxMaxBufferLength: 150, liveSyncDurationCount: 8, liveMaxLatencyDurationCount: 30, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true }
                                           : { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true })
                              : { maxBufferLength: 30, capLevelToPlayerSize: true });
       hls = new Hls(hlsCfg);
@@ -5378,7 +5410,7 @@
       // Guarda de instancia: si esta instancia ya fue desmontada
       // (cambio de ruta o de canal), sus avisos tardíos no pueden
       // arrancar ni tumbar la reproducción que la sustituyó.
-      hls.on(Hls.Events.MANIFEST_PARSED, function(){ if(hls !== myHls || P.attachSeq !== mySeq) return; applyPhoneLevelCap(myHls); tryResume(); P.metaReady = true; updateVodBar(); v.play().catch(function(){}); });
+      hls.on(Hls.Events.MANIFEST_PARSED, function(){ if(hls !== myHls || P.attachSeq !== mySeq) return; applyPhoneLevelCap(myHls); tryResume(); P.metaReady = true; updateVodBar(); playWithBuffer(v, url, mySeq); });
       hls.on(Hls.Events.ERROR, function(ev, data){ if(hls !== myHls) return; if(data && data.fatal) onFatal(data.type === Hls.ErrorTypes.MEDIA_ERROR); });
     } else if(isHls && !(v.canPlayType("application/vnd.apple.mpegurl")) && !(window.Hls && Hls.isSupported())){
       // Ni HLS nativo ni la librería hls.js (que va incluida en la
@@ -5399,7 +5431,7 @@
       v.addEventListener("loadedmetadata", onMeta, { once: true });
       v.addEventListener("error", onErr, { once: true });
       v.src = url;
-      v.play().catch(function(){});
+      playWithBuffer(v, url, mySeq);
     } else {
       playerFail("Tu navegador no puede reproducir este formato de video. Prueba con un navegador actualizado (Chrome, Edge, Firefox o Safari).");
     }

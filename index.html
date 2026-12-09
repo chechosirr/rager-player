@@ -4856,6 +4856,14 @@
     // convertida liveremux, orden del 2026-12-09 —; 30 s
     // en el resto).
     if(hls && hls.config){ try{ hls.config.maxBufferLength = inPip() ? 90 : (P.kind === "live" ? ((P.srcUrl && P.srcUrl.indexOf("/liveremux/") >= 0) ? 90 : 50) : 30); }catch(e){} }
+    // Al ENTRAR en flotante se reaviva la carga de pedazos
+    // (startLoad es inocuo si ya estaba cargando): la página
+    // puede quedar oculta justo después y conviene llegar con
+    // la carga en marcha y el colchón llenándose. Entrar o
+    // salir de PiP NO busca, NO reconstruye la fuente y NO
+    // toca el búfer ya cargado: se conservan posición y
+    // colchón (corrección 2026-12-09, ver también el vigía).
+    if(inPip() && hls){ try{ hls.startLoad(); }catch(e){} }
   }
   function togglePip(){
     var v = videoEl();
@@ -5465,13 +5473,30 @@
     document.addEventListener("visibilitychange", function(){
       if(document.hidden){
         P.wasPlayingBeforeHide = !!(P.open && !P.userPaused && !v.paused && !v.ended);
+        // Si la página se oculta CON el video en flotante, el
+        // video sigue sonando fuera y sano: se anota para no
+        // tratar la vuelta como un atasco (abajo).
+        P.hiddenInPip = inPip();
       } else if(P.open && P.wasPlayingBeforeHide && !P.userPaused){
         // Al volver a la página: si el sistema lo dejó pausado, se
         // reanuda; y si en unos segundos no avanza, el vigía recarga
         // la fuente (el stallSince vencido lo dispara en el próximo
         // pulso).
         try{ v.play().catch(function(){}); }catch(e){}
-        P.stallSince = Date.now() - 8000;
+        if(P.hiddenInPip){
+          // Vuelta DESDE flotante (2026-12-09): el video venía
+          // reproduciendo en la ventana; atrasar el reloj de
+          // atasco (los -8000 de antes) disparaba una
+          // «recuperación» falsa en el siguiente pulso —
+          // recoverMediaError y hasta reconstruir la fuente —
+          // y ESO era el parón al salir de PiP. Reloj fresco:
+          // si de verdad no avanza, el vigía actúa a los 8 s.
+          P.hiddenInPip = false;
+          P.stallSince = 0;
+          P.lastT = v.currentTime;
+        } else {
+          P.stallSince = Date.now() - 8000;
+        }
       }
     });
     window.addEventListener("pageshow", function(ev){
@@ -5548,7 +5573,12 @@
     // La posición no avanza.
     if(!P.playStarted){ P.stallSince = 0; return; } // aún no arrancó: manda el flujo normal de carga/error
     if(!P.stallSince){ P.stallSince = Date.now(); return; }
-    if(Date.now() - P.stallSince < 8000) return;
+    // En flotante con la página oculta los temporizadores van
+    // estrangulados y los pulsos llegan tarde: «no avanzó entre
+    // dos pulsos» es evidencia débil, así que la paciencia se
+    // alarga (20 s) antes de declarar el atasco (2026-12-09).
+    var stallLimit = (document.hidden && inPip()) ? 20000 : 8000;
+    if(Date.now() - P.stallSince < stallLimit) return;
     P.bajaGoodTicks = 0;
     recoverPlayback();
   }
@@ -5556,6 +5586,22 @@
     var v = videoEl();
     P.recoveries = (P.recoveries || 0) + 1;
     P.stallSince = 0;
+    if(document.hidden && inPip()){
+      // Recuperación SUAVE en flotante (2026-12-09): con la
+      // página en segundo plano, reconstruir la fuente
+      // (attachSource al peldaño bajo o recarga) tira el
+      // colchón y garantiza un parón largo en una página cuyos
+      // temporizadores ya van a tirones — era el «se para
+      // bastante» de PiP. Aquí solo se reavivan la carga y el
+      // play, conservando posición y búfer; la escalera normal
+      // de recuperación sigue mandando cuando el usuario está
+      // en la página (visible), que es cuando un atasco es real
+      // y observable.
+      if(hls){ try{ hls.startLoad(); }catch(e){} }
+      try{ v.play().catch(function(){}); }catch(e){}
+      P.recoveries = 0;
+      return;
+    }
     if(P.recoveries === 1){
       if(hls){ try{ hls.startLoad(); }catch(e){} try{ hls.recoverMediaError(); }catch(e){} }
       try{ v.play().catch(function(){}); }catch(e){}

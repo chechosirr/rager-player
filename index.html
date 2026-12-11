@@ -6329,6 +6329,11 @@
   function autoPip(){
     var v = $("video");
     if (!v || v.paused || v.ended) return;
+    // Sin fotograma cargado todavía (readyState < 2: p. ej. justo
+    // en un cambio de canal), la ventana flotante abriría en negro
+    // y así se quedaba — «la ventana emergente no da el video»
+    // (2026-12-10). Mejor no abrirla que abrirla muerta.
+    if (v.readyState < 2) return;
     try {
       if (document.pictureInPictureElement) return;
       if (v.webkitSetPresentationMode && (v.webkitPresentationMode || "inline") === "inline") {
@@ -6343,7 +6348,27 @@
   }
   document.addEventListener("visibilitychange", function(){ if (document.hidden) autoPip(); });
   window.addEventListener("pagehide", autoPip);
-  window.addEventListener("pagehide", function(){ if(P.open) stopConversions(); });
+  window.addEventListener("pagehide", function(){
+    if(!P.open) return;
+    // Ventana flotante sin video o pegada (corrección 2026-12-10):
+    // pagehide salta también cuando el video está entrando en la
+    // ventana flotante o ya vive en ella (cambio de app, bloqueo
+    // del teléfono), y el aviso de parada de siempre le decía al
+    // puente que desechara AL INSTANTE la conversión que alimenta
+    // esa ventana — la flotante se quedaba con un fotograma
+    // congelado o en negro, sin señal que la alimentara. Si el
+    // video va a seguir sonando flotando, NO se avisa la parada:
+    // su conversión sigue viva y la ventana se alimenta normal.
+    // Si la salida es de verdad y nadie lo está viendo (video en
+    // pausa o sin flotante posible), se avisa como siempre; y si
+    // la página muere con el video sonando sin flotante, la
+    // limpieza por inactividad del puente apaga la conversión
+    // sola, como respaldo de siempre.
+    var v = $("video");
+    if(inPip()) return;
+    if(v && !v.paused && !v.ended && pipSupported()) return;
+    stopConversions();
+  });
   /* Horizontal forzado: la caja se dimensiona con el viewport VISIBLE
      (visualViewport), que ya descuenta la barra de direcciones de
      Safari; con 100vh la caja quedaba más grande que la pantalla

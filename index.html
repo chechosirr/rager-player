@@ -5351,7 +5351,18 @@
         if(m){ P.contentDur = parseInt(m[1], 10); updateVodBar(); }
       }).catch(function(){});
     }
-    if(isHls && !(v.canPlayType("application/vnd.apple.mpegurl")) && window.Hls && Hls.isSupported()){
+    // MOTOR PROPIO TAMBIÉN EN APPLE (2026-12-10): el Safari del
+    // iPhone reproduce HLS con el motor nativo de Apple, y por
+    // esa vía nuestros ajustes de arranque no valían — la v136
+    // no cambió nada en su teléfono y Sergio lo notó («en la
+    // web no me carga rápido aún»). Si el aparato admite
+    // ManagedMediaSource (iOS/macOS modernos), se usa nuestro
+    // motor (hls.js) aunque haya nativo disponible, y el
+    // arranque rápido manda también ahí. Donde no se admita,
+    // todo sigue como siempre.
+    var jsEngine = !!(window.Hls && Hls.isSupported());
+    var preferJs = jsEngine && (("ManagedMediaSource" in window) || !(v.canPlayType("application/vnd.apple.mpegurl")));
+    if(isHls && preferJs){
       // En las conversiones del puente (lista EVENT que va creciendo)
       // hay que empezar desde el primer segmento, no desde el borde en vivo.
       // COLCHÓN GRANDE EN EVENTOS (paquete de estabilidad,
@@ -5404,6 +5415,25 @@
       var myHls = hls;
       hls.loadSource(url);
       hls.attachMedia(v);
+      // Red de seguridad del motor propio (2026-12-10): si en
+      // 7 s no arrancó y este aparato tiene motor nativo, se
+      // desmonta el nuestro y la fuente se pone directa, como
+      // se hizo siempre en Apple — el cambio de motor nunca
+      // puede dejar un canal peor que antes.
+      if(v.canPlayType("application/vnd.apple.mpegurl")){
+        setTimeout(function(){
+          if(P.attachSeq !== mySeq || P.playStarted || !hls || hls !== myHls) return;
+          try{ myHls.destroy(); }catch(e){}
+          if(hls === myHls) hls = null;
+          var onMeta2 = function(){ if(P.attachSeq !== mySeq) return; tryResume(); P.metaReady = true; updateVodBar(); };
+          var onErr2 = function(){ if(P.attachSeq !== mySeq) return; try{ P.srcErrCode = v.error ? (v.error.code || 0) : 0; }catch(e){} onFatal(); };
+          P.nativeHandlers = { meta: onMeta2, err: onErr2 };
+          v.addEventListener("loadedmetadata", onMeta2, { once: true });
+          v.addEventListener("error", onErr2, { once: true });
+          v.src = url;
+          v.play().catch(function(){});
+        }, 7000);
+      }
       // Guarda de instancia: si esta instancia ya fue desmontada
       // (cambio de ruta o de canal), sus avisos tardíos no pueden
       // arrancar ni tumbar la reproducción que la sustituyó.

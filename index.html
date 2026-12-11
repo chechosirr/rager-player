@@ -5462,6 +5462,20 @@
     } else {
       playerFail("Tu navegador no puede reproducir este formato de video. Prueba con un navegador actualizado (Chrome, Edge, Firefox o Safari).");
     }
+    // CALENTAMIENTO EN PARALELO DE LA CONVERTIDA (2026-12-11):
+    // si la directa no ha arrancado a los 3 s, se pide la lista
+    // de la convertida para que el puente vaya naciendo su
+    // conversión mientras el vigía termina de juzgar la directa
+    // (salto a los 7 s): si hay que saltar, la convertida ya va
+    // adelantada y no se paga su nacimiento entero. La
+    // respuesta se descarta — es solo el empujón de arranque.
+    if(P.kind === "live" && !isLiveRemux && !isRemux && P.channel && !S.demo){
+      var warmSeq = mySeq, warmSid = P.channel.streamId;
+      setTimeout(function(){
+        if(P.attachSeq !== warmSeq || P.playStarted || P.userPaused) return;
+        try{ fetch(liveRemuxUrl(warmSid)).then(function(r){ return r.text(); }).catch(function(){}); }catch(e){}
+      }, 3000);
+    }
   }
   function tryResume(){
     var v = videoEl();
@@ -5545,9 +5559,15 @@
        señal convertida (o muestra el aviso si ni así va). */
     if(P.kind === "live" && P.open && !P.triedAlt && P.onFatal){
       if(v.error){ var f1 = P.onFatal; P.onFatal = null; f1(); return; }
-      if(!P.playStarted && P.attachAt && Date.now() - P.attachAt > 15000){
+      if(!P.playStarted && P.attachAt && Date.now() - P.attachAt > 7000){
         // La principal (la directa) nunca arrancó: salto directo a
         // la alternativa (la convertida), sin escalera de reintentos.
+        // Eran 15 s hasta el 2026-12-11: con el proveedor
+        // degradado, esa espera más el nacimiento en frío de la
+        // convertida sumaban 25–40 s de pantalla muerta («se
+        // tarda un mundo»); a los 7 s, y con la convertida ya
+        // calentándose en paralelo desde los 3 s, el salto es
+        // mucho más corto.
         var f2 = P.onFatal; P.onFatal = null; f2(true); return;
       }
     }

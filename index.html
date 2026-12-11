@@ -5407,8 +5407,19 @@
       // (abrBandWidthFactor 0,85) para no oscilar de nivel.
       // Encima, en teléfonos applyPhoneLevelCap pone el techo
       // duro de 720p/~4,5 Mb/s (ver su comentario).
+      // COLCHÓN GARANTIZADO (2026-12-11): el puente no entrega
+      // la lista de una conversión hasta acumular el colchón
+      // (30 s; 50 s en los canales de evento de hoy, según
+      // S.live.probedIds). Aquí solo hay que COLOCARSE a esa
+      // distancia del borde: los pedazos de liveremux son de
+      // 2 s → 15 pedazos (25 en eventos).
+      var remuxSync = 15;
+      try {
+        var rmx = /liveremux\/(\d+)\.m3u8/.exec(url);
+        if (rmx && S.live && S.live.probedIds && S.live.probedIds[rmx[1]]) remuxSync = 25;
+      } catch (e) {}
       var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0, capLevelToPlayerSize: true } : { maxBufferLength: 30, capLevelToPlayerSize: true })
-        : (P.kind === "live" ? (isLiveRemux ? { maxBufferLength: 90, maxMaxBufferLength: 150, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true }
+        : (P.kind === "live" ? (isLiveRemux ? { maxBufferLength: 90, maxMaxBufferLength: 150, liveSyncDurationCount: remuxSync, liveMaxLatencyDurationCount: remuxSync + 8, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true }
                                           : { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 1, liveMaxLatencyDurationCount: 6, maxLiveSyncPlaybackRate: 1.5, startFragPrefetch: true, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true })
                              : { maxBufferLength: 30, capLevelToPlayerSize: true });
       hls = new Hls(hlsCfg);
@@ -5432,7 +5443,7 @@
           v.addEventListener("error", onErr2, { once: true });
           v.src = url;
           v.play().catch(function(){});
-        }, 7000);
+        }, url.indexOf("/liveremux/") >= 0 ? 90000 : 7000);
       }
       // Guarda de instancia: si esta instancia ya fue desmontada
       // (cambio de ruta o de canal), sus avisos tardíos no pueden

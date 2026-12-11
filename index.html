@@ -5379,6 +5379,16 @@
       // (VOD) no se tocan.
       var evBuf = (P.kind === "live" && (P.eventRow || P.sportRow));
       var isLiveRemux = url.indexOf("/liveremux/") >= 0;
+      // ARRANQUE COMO VIVA EN DIRECTOS (orden de Sergio,
+      // 2026-12-10): la rama directa en vivo entra pegada al
+      // borde (liveSyncDurationCount 1, antes 4) y con el primer
+      // pedazo pre-cargándose desde que se pide la lista
+      // (startFragPrefetch): la imagen sale con el primer pedazo
+      // y el colchón de 50 s se llena DESPUÉS, ya sonando, en
+      // vez de esperarlo antes de arrancar. Las convertidas
+      // (liveremux) conservan su entrada de siempre (sync 4,
+      // objetivo 90 s): su freno es el nacimiento de la
+      // conversión, no el reproductor.
       // capLevelToPlayerSize: el nivel automático no supera lo
       // que la caja muestra (al crecer en horizontal no salta a
       // un nivel más pesado del que la pantalla necesita), y en
@@ -5388,7 +5398,7 @@
       // duro de 720p/~4,5 Mb/s (ver su comentario).
       var hlsCfg = url.indexOf("/remux/") >= 0 ? (evBuf ? { maxBufferLength: 50, maxMaxBufferLength: 90, startPosition: 0, capLevelToPlayerSize: true } : { maxBufferLength: 30, capLevelToPlayerSize: true })
         : (P.kind === "live" ? (isLiveRemux ? { maxBufferLength: 90, maxMaxBufferLength: 150, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true }
-                                          : { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxLiveSyncPlaybackRate: 1.5, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true })
+                                          : { maxBufferLength: 50, maxMaxBufferLength: 90, liveSyncDurationCount: 1, liveMaxLatencyDurationCount: 6, maxLiveSyncPlaybackRate: 1.5, startFragPrefetch: true, abrEwmaDefaultEstimate: 200000, abrBandWidthFactor: 0.85, capLevelToPlayerSize: true })
                              : { maxBufferLength: 30, capLevelToPlayerSize: true });
       hls = new Hls(hlsCfg);
       var myHls = hls;

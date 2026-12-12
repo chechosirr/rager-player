@@ -2927,6 +2927,10 @@
     var cur = null;
     VIEWS.forEach(function(v){ if(!$(v).classList.contains("hidden")) cur = v; });
     if(cur && cur !== id) viewScrollMem[cur] = window.scrollY || 0;
+    // Salir de una ficha sin pasar por el reproductor cancela su
+    // precarga (?v=141): ni descargas ni conversiones huérfanas
+    // por andar hojeando fichas.
+    if(cur && (cur === "view-detail" || cur === "view-episodes") && id !== "view-player" && id !== cur) fichaPreCancel(true);
     VIEWS.forEach(function(v){ $(v).classList.toggle("hidden", v !== id); });
     if(id === "view-favorites") renderFavorites();
     if(id !== "view-home") stopBackdrop();
@@ -4534,6 +4538,23 @@
       var epFavBtn2 = $("ep-fav");
       if(epFavBtn2) chips.appendChild(epFavBtn2);
       renderEpisodeList();
+      // Precarga desde la ficha (?v=141): se prepara el episodio
+      // de continuación (el que sale en Recientes) o, si no hay,
+      // el primero de la primera temporada. Si Sergio elige otro
+      // episodio, su reproducción cancela esta precarga.
+      if(epState.item === item && eps.length){
+        var preEp = null, prePos = 0;
+        recentsOf("series").forEach(function(e){
+          if(String(e.seriesId) === String(item.seriesId)){
+            eps.forEach(function(x){ if(String(x.id) === String(e.epId)){ preEp = x; prePos = e.pos || 0; } });
+          }
+        });
+        if(!preEp){
+          var firstSeason = eps.filter(function(x){ return x.season === seasons[0]; });
+          preEp = firstSeason[0] || eps[0];
+        }
+        if(preEp) fichaPreStart("series", preEp.id, preEp.extension, prePos);
+      }
     }).catch(function(){
       $("ep-list").innerHTML = '<div class="empty">' + esc(MSG_BLOCKED) + "</div>";
     });
@@ -4614,6 +4635,9 @@
   };
   function videoEl(){ return $("video"); }
   function stopPlayer(){
+    // Toda reproducción nueva (o el cierre) cancela la precarga de
+    // la ficha que playMovie/playEpisode no hayan reclamado (?v=141).
+    fichaPreCancel(true);
     var v = videoEl();
     detachSource();
     if(P.saveTimer){ clearInterval(P.saveTimer); P.saveTimer = null; }
@@ -4668,6 +4692,12 @@
       P.nativeHandlers = null;
     }
     try{ v.pause(); }catch(e){}
+    // ADOPCIÓN DE LA PRECARGA DE LA FICHA (?v=141): si la fuente
+    // montada en el elemento es la película/episodio que la ficha
+    // dejó precargando y es justo lo que se va a reproducir, NO se
+    // vacía: el attachSource que sigue la adopta tal cual, con lo
+    // ya descargado, en vez de empezar la descarga desde cero.
+    if(P.adoptPreload && v.src && v.src === P.adoptPreload) return;
     try{ v.removeAttribute("src"); }catch(e){}
     try{ v.load(); }catch(e){}
   }
@@ -5171,6 +5201,12 @@
     // Antes de montar CUALQUIER ruta se desmonta por completo la
     // anterior (ver detachSource): un solo reproductor montado.
     detachSource();
+    // Fuente precargada por la ficha (?v=141) que esta montura
+    // puede adoptar: detachSource ya la dejó intacta en el
+    // elemento; aquí se consume la marca para que no sobreviva a
+    // ninguna otra ruta.
+    var adoptUrl = P.adoptPreload || null;
+    P.adoptPreload = null;
     // Generación de esta fuente: cada attachSource abre una nueva.
     // Los avisos de error de una fuente ANTERIOR llegan tarde (el
     // elemento de video es el mismo y sus oyentes «error» quedan
@@ -5464,7 +5500,20 @@
       P.nativeHandlers = { meta: onMeta, err: onErr };
       v.addEventListener("loadedmetadata", onMeta, { once: true });
       v.addEventListener("error", onErr, { once: true });
-      v.src = url;
+      // Con la precarga de la ficha adoptada (?v=141), el elemento
+      // ya trae ESTA fuente cargando o cargada: reasignar el src
+      // la reiniciaría desde cero y se perdería lo descargado. Si
+      // los metadatos ya llegaron durante la precarga, el oyente
+      // de arriba ya no disparará: se invoca a mano. Si la
+      // precarga quedó en error, se carga de forma normal.
+      if(adoptUrl && adoptUrl === url && v.src === url && !v.error && v.readyState >= 1){
+        onMeta();
+      } else if(adoptUrl && adoptUrl === url && v.src === url && !v.error && v.networkState === 2){
+        // Sigue bajando el primer tramo: el oyente de metadatos
+        // disparará cuando llegue; no se toca la fuente.
+      } else {
+        v.src = url;
+      }
       v.play().catch(function(){});
     } else {
       playerFail("Tu navegador no puede reproducir este formato de video. Prueba con un navegador actualizado (Chrome, Edge, Firefox o Safari).");
@@ -5929,6 +5978,9 @@
       : "▶ Ver ahora";
     paintFavButton($("detail-fav"), isFavorite("movies", m.streamId));
     showView("view-detail");
+    // Precarga desde la ficha (?v=141): el contenido empieza a
+    // prepararse mientras se lee la ficha (en demo no hace nada).
+    fichaPreStart("movie", m.streamId, m.extension, rec && rec.pos ? rec.pos : 0);
     if(S.demo) return;
     api("get_vod_info", "&vod_id=" + encodeURIComponent(m.streamId)).then(function(root){
       if(!root || !root.info || detailState.movie !== m) return;
@@ -5948,9 +6000,145 @@
     }).catch(function(){});
   }
 
+  /* ================================================================
+     PRECARGA DESDE LA FICHA (orden de Sergio, 2026-12-11, ?v=141)
+     Al abrir la ficha de una película — o la de una serie, con su
+     episodio de continuación — el contenido empieza a prepararse
+     mientras se lee la ficha:
+     · DIRECTA (mp4, sin conversión): el archivo empieza a bajar
+       YA en el propio elemento de video (preload) y al dar «Ver»
+       el reproductor ADOPTA esa descarga (ver detachSource y la
+       ruta nativa de attachSource): no se reinicia desde cero y
+       la descarga progresiva sigue corriendo por delante durante
+       toda la reproducción, sin frenarla.
+     · CONVERTIDA (mkv/avi/…): se pide la lista de la conversión
+       para que el puente la nazca y vaya convirtiendo a toda
+       velocidad, y al dar «Ver» la reproducción arranca con un
+       COLCHÓN DE 50 s: no se monta la fuente hasta que lo
+       convertido por delante llega a 50 s (o la conversión
+       termina); si la espera pasa de 30 s se arranca con lo que
+       haya, para no dejar a nadie atrapado en la intro.
+     Higiene: solo UNA precarga viva, la de la ficha abierta;
+     abrir otra ficha la sustituye, salir de la ficha la cancela
+     (en las convertidas se avisa al puente con /stop, como al
+     cerrar el reproductor) y cualquier reproducción la cancela
+     si no es la suya.
+     ================================================================ */
+  var fichaPre = null;   // { key, kind, mode, url, ahead, done, timer }
+  var VOD_CUSHION = 50;            // s de colchón al arrancar una convertida
+  var VOD_CUSHION_MAX_WAIT = 30000; // tope de espera del colchón (ms)
+
+  function playlistSeconds(txt){
+    var s = 0, re = /#EXTINF:([\d.]+)/g, m;
+    while((m = re.exec(txt || "")) !== null) s += parseFloat(m[1]);
+    return s;
+  }
+  function fichaPreCancel(stopBridge){
+    if(!fichaPre) return;
+    var fp = fichaPre; fichaPre = null;
+    if(fp.timer){ clearInterval(fp.timer); fp.timer = null; }
+    if(fp.mode === "direct"){
+      var v = videoEl();
+      // Solo se vacía si el elemento sigue siendo la precarga
+      // (nadie la tomó para reproducir).
+      if(!P.open && v.src && v.src === fp.url){
+        try{ v.removeAttribute("src"); v.load(); }catch(e){}
+      }
+    } else if(stopBridge){
+      stopConversions();
+    }
+  }
+  /* Reclama la precarga de un título al dar «Ver»: sale de la
+     ficha (ya no es cancelable) y se devuelve; null si no hay
+     precarga viva o es de otro título. */
+  function fichaPreClaim(kind, id){
+    if(!fichaPre || fichaPre.key !== kind + ":" + id) return null;
+    var fp = fichaPre; fichaPre = null;
+    if(fp.timer){ clearInterval(fp.timer); fp.timer = null; }
+    return fp;
+  }
+  function fichaPreStart(kind, id, ext, resumePos){
+    if(S.demo || P.open || !id) return;
+    var key = kind + ":" + id;
+    if(fichaPre && fichaPre.key === key) return;
+    fichaPreCancel(true);
+    // La URL de la precarga debe ser EXACTAMENTE la que pedirá la
+    // reproducción: se calcula con la misma función y la misma
+    // posición de continuación que usarán playMovie/playEpisode
+    // (las globales se restauran al salir).
+    var keepResume = P.resumePos, keepBaked = P.bakedSeek, keepBase = P.seekBase;
+    P.resumePos = resumePos || 0; P.bakedSeek = false; P.seekBase = 0;
+    var url = vodUrl(kind, id, ext);
+    P.resumePos = keepResume; P.bakedSeek = keepBaked; P.seekBase = keepBase;
+    var fp = { key: key, kind: kind, url: url, ahead: 0, done: false, timer: null,
+               mode: url.indexOf("/remux/") >= 0 ? "remux" : "direct" };
+    fichaPre = fp;
+    if(fp.mode === "remux"){
+      // Pedir la lista nace la conversión en el puente; seguirla
+      // cada 2 s mide cuánto lleva convertido por delante del
+      // punto de arranque.
+      var tick = function(){
+        if(fichaPre !== fp) return;
+        fetch(fp.url, { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(txt){
+          if(fichaPre !== fp) return;
+          fp.ahead = playlistSeconds(txt);
+          fp.done = (txt || "").indexOf("#EXT-X-ENDLIST") >= 0;
+        }).catch(function(){});
+      };
+      tick();
+      fp.timer = setInterval(tick, 2000);
+    } else {
+      var v = videoEl();
+      try{
+        v.preload = "auto";
+        v.src = fp.url;
+        fp.url = v.src;   // la URL ya resuelta: la que el elemento trae
+        v.load();
+      }catch(e){}
+    }
+  }
+  /* Arranque de una convertida con su colchón de 50 s (?v=141):
+     se sondea la lista hasta que lo convertido por delante del
+     punto de arranque llega a 50 s (o la conversión termina) y
+     solo entonces se monta la fuente; la intro de VOD cubre la
+     espera, como cubre cualquier carga. */
+  function attachVodWithCushion(url, alt, pre){
+    var seq = P.playSeq;
+    var deadline = Date.now() + VOD_CUSHION_MAX_WAIT;
+    // Durante la espera aún no hay fuente montada: se desarma el
+    // aviso de error que pudiera quedar del título anterior y se
+    // renueva la marca de arranque, para que el vigía de
+    // reproducción no dispare la vía de error VIEJA sobre esta
+    // espera (attachSource armará los suyos al montar).
+    P.onFatal = null;
+    P.attachAt = Date.now();
+    function go(){
+      if(!P.open || P.playSeq !== seq) return;
+      attachSource(url, alt);
+    }
+    if(pre && (pre.done || pre.ahead >= VOD_CUSHION)){ go(); return; }
+    (function poll(){
+      if(!P.open || P.playSeq !== seq) return;
+      fetch(url, { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(txt){
+        if(!P.open || P.playSeq !== seq) return;
+        var done = (txt || "").indexOf("#EXT-X-ENDLIST") >= 0;
+        if(done || playlistSeconds(txt) >= VOD_CUSHION || Date.now() >= deadline) go();
+        else setTimeout(poll, 1200);
+      }).catch(function(){
+        if(!P.open || P.playSeq !== seq) return;
+        if(Date.now() >= deadline) go(); else setTimeout(poll, 1500);
+      });
+    })();
+  }
+
   function playMovie(m){
     if(!P.open) P.returnTarget = captureReturn("movies");
     saveVodPosition();
+    // Precarga de la ficha (?v=141): si este título se venía
+    // preparando, se reclama ANTES de stopPlayer (que cancela
+    // toda precarga no reclamada).
+    var pre = fichaPreClaim("movie", m.streamId);
+    if(pre && pre.mode === "direct") P.adoptPreload = pre.url;
     stopPlayer();
     P.kind = "movie"; P.movie = m; P.triedAlt = false;
     var prev = null;
@@ -5972,13 +6160,20 @@
     // rechazado). Si ya abrió por la conversión, no hay más vías.
     if(!S.demo && url.indexOf("/remux/") < 0) alt = vodRemuxUrl("movie", m.streamId, m.extension);
     updateTrackButtons();
-    attachSource(url, alt);
+    // Si la vía principal es la convertida, arranca con su
+    // colchón de 50 s (?v=141); la precarga reclamada trae ya
+    // medido lo convertido por delante y la espera se acorta.
+    if(!S.demo && url.indexOf("/remux/") >= 0) attachVodWithCushion(url, alt, (pre && pre.url === url) ? pre : null);
+    else attachSource(url, alt);
     if(!S.demo){ fetchMovieDuration(m.streamId); fetchTitleMeta("movie", m.streamId, m.extension); }
     startSaveTimer();
   }
   function playEpisode(seriesItem, ep){
     if(!P.open) P.returnTarget = captureReturn("series");
     saveVodPosition();
+    // Precarga de la ficha (?v=141): igual que en películas.
+    var pre = fichaPreClaim("series", ep.id);
+    if(pre && pre.mode === "direct") P.adoptPreload = pre.url;
     stopPlayer();
     P.kind = "episode"; P.seriesItem = seriesItem; P.episode = ep; P.triedAlt = false;
     var prev = null;
@@ -6002,7 +6197,9 @@
     // conversión del puente queda como su otra vía.
     if(!S.demo && url.indexOf("/remux/") < 0) alt = vodRemuxUrl("series", ep.id, ep.extension);
     updateTrackButtons();
-    attachSource(url, alt);
+    // Convertida: arranque con el colchón de 50 s (?v=141).
+    if(!S.demo && url.indexOf("/remux/") >= 0) attachVodWithCushion(url, alt, (pre && pre.url === url) ? pre : null);
+    else attachSource(url, alt);
     if(!S.demo) fetchTitleMeta("series", ep.id, ep.extension);
     startSaveTimer();
   }
